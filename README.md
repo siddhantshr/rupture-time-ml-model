@@ -13,7 +13,10 @@ One row per finished rupture test, after the section 3 data rules are applied.
 | `temp_C` | °C | Converted to kelvin inside the code |
 | `stress_MPa` | MPa | |
 | `life_h` | hours | Rupture time; no runouts |
-| element columns (`Re`, `W`, `Ta`, ...) | wt% | Nominal; 0 if not added. Not used by M0 |
+| element columns (`Re`, `W`, `Ta`, ...) | wt% | Nominal; 0 if not added; Ni omitted (balance). Not used by M0 |
+| `source_row` | int | Row id in the source spreadsheet, for tracing back |
+
+How the current file was produced is in [data/CLEANING.md](data/CLEANING.md).
 
 Optional: `data/holdout_alloys.txt`, one alloy name per line. These alloys are dropped
 from every development run and only scored on 1 Dec.
