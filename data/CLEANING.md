@@ -54,3 +54,25 @@ alloy names sorted within each generation.
 | Total | 104 | 21 alloys, 55 tests |
 
 Development set: 83 alloys, 208 tests. The holdout is scored once, on 1 Dec.
+
+## Corrections made after modelling
+
+These were found after a model had been run, so results from before and after the
+correction are both reported in RESULTS.md.
+
+### 2026-11-25: G044 Hf 5.6 → 0 wt%
+
+- **Rows:** source_row 126, 150, 174, 186 (alloy G044, 4 tests). Only the `Hf` column changed.
+- **How it was found:** while diagnosing M1's large errors on G044 (RESULTS.md, M1
+  exploratory notes). The model's error is not evidence; it only prompted the check below.
+- **Evidence:**
+  1. The source spreadsheet's screened sheet (筛选) gives Hf = 0.0 for exactly these 4 rows;
+     they are the only rows whose Hf differs between the macro and screened sheets, and all
+     other columns match.
+  2. G044's Al is 5.6 wt%, so 5.6 in the Hf column looks like a value copied from Al.
+  3. The rest of the composition (Cr 8, Co 5, Mo 0.6, W 8, Ta 6, Al 5.6, Ti 1, no Re) matches
+     the nominal composition of CMSX-2, which has no Hf added. *To confirm in a reference
+     (e.g. Reed, The Superalloys, 2006) before citing.*
+  4. 5.6 wt% Hf is implausible for a single-crystal alloy; every other alloy here has ≤ 2.0.
+- **Effect on grouping:** none. The corrected G044 is still ≥ 1.4 wt% from every other alloy
+  (merge tolerance 0.3), so the 104 groups and the locked holdout are unchanged.

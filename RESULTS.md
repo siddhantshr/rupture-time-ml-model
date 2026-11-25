@@ -9,7 +9,8 @@ Protocol: [docs/protocol.md](docs/protocol.md). Data and holdout: [data/CLEANING
 | Model | Status | Grouped CV RMSE (log₁₀ h) | Within ×2 |
 | --- | --- | --- | --- |
 | M0 Larson–Miller, fitted C | Done 2026-11-20 | 0.473 ± 0.008 | 57.2% |
-| M1 Composition-shifted LMP | Done 2026-11-25 | 0.347 ± 0.041 | 78.2% |
+| M1 Composition-shifted LMP (original data) | Done 2026-11-25 | 0.347 ± 0.041 | 78.2% |
+| M1 after G044 Hf correction | Done 2026-11-25 | 0.341 ± 0.048 | 80.0% |
 | M2 Ridge, plain features | Not run | | |
 | M3 Random forest | Not run | | |
 | M4 Monotone gradient boosting | Not run | | |
@@ -19,10 +20,14 @@ Primary contrasts (95% bootstrap interval of the RMSE difference over alloys):
 
 | Contrast | Question | Result |
 | --- | --- | --- |
-| M1 vs M0 | Does composition help? | −0.125 [−0.226, +0.009]: interval includes 0, so **not significant** by the protocol's rule (narrowly) |
+| M1 vs M0, original data | Does composition help? | −0.125 [−0.226, +0.009]: interval includes 0, so **not significant** by the protocol's rule (narrowly) |
+| M1 vs M0, after G044 correction | Does composition help? | −0.131 [−0.236, −0.001]: interval just excludes 0, so **better** by the protocol's rule, on the edge |
 | M5 vs M1 | Does ML add anything beyond physics? | Not run |
 
 Locked holdout (scored once, 1 Dec): not scored.
+
+Data note: one entry error (alloy G044, Hf 5.6 → 0 wt%) was found while diagnosing M1 and
+corrected on 2026-11-25; both runs are reported. Details in data/CLEANING.md.
 
 ## Data
 
@@ -109,7 +114,7 @@ between the 83 alloys end up in its error. That is the room M1 has to improve.
 
 Reproduce: `uv run python scripts/run_m0.py` (seed 20261121).
 
-## M1: composition-shifted Larson–Miller
+## M1: composition-shifted Larson–Miller (original data)
 
 Run 2026-11-25 on the development set, same 10 × 5 grouped splits as M0. Model:
 log₁₀ t_r = (a₀ + a₁s + a₂s²)/T + Σ βᵢ cᵢ/T − C, 13 elements, ridge on the composition
@@ -195,11 +200,83 @@ This is a robustness check, not a primary result: the primary M1 vs M0 contrast 
   predicts it well (mean error 0.03–0.17), but M1 misses it by up to 2.3 log units in some repeats.
 - G044 lists **Hf = 5.6 wt%**; the next highest is 2.0 (G001) and typical values are ≤ 0.3. When
   G044 is a test alloy, the Hf coefficient (fitted on alloys with Hf ≤ 2.0, mostly ≤ 0.3) is
-  extrapolated far beyond the data it was learned from. In the source spreadsheet the screened sheet (筛选) has a maximum Hf of 2.0 against
-  5.6 in the macro sheet, which suggests the value was corrected there. The spreadsheet is no
-  longer in Downloads, so this could not be checked row by row.
+  extrapolated far beyond the data it was learned from.
+- Checked 2026-11-25 against the source spreadsheet (`data/raw/creeplife_superalloy.xlsx`): the
+  macro, multi-scale and backup sheets give G044 Hf = 5.6, but the screened sheet (筛选) gives
+  **Hf = 0.0** for all 4 of its rows (source_row 126, 150, 174, 186). These are the only rows whose
+  Hf differs between the macro and screened sheets; every other checked column matches. G044's
+  Al is also 5.6, so 5.6 in the Hf column looks like a value copied from the Al column. Two
+  independent signs of an entry error, though not yet confirmed against the original paper.
 - If 5.6 is an entry error, fixing it is allowed by the data rules (section 3, entry errors),
   but because it was found after seeing results, any rerun must be reported beside, not
   instead of, the numbers above.
+
+## M1 after the G044 data correction
+
+Run 2026-11-25, after setting G044's Hf from 5.6 to 0 wt% (evidence in data/CLEANING.md).
+Same code, seed, splits, groups and holdout; only 4 Hf cells changed. Run outputs from before
+the correction are kept locally in `results/before_G044_fix/`.
+
+**M0 is unchanged** (it does not use composition): RMSE 0.473 ± 0.008, C = 13.83, identical to
+the first run. **The grouped-element check is also unchanged** (it does not use Hf): RMSE
+0.287 ± 0.008, contrast vs M0 −0.186 [−0.256, −0.094].
+
+**Grouped CV, 10 repeats**
+
+| Metric | M0 | M1 original | M1 after correction |
+| --- | --- | --- | --- |
+| RMSE (log₁₀ h) | 0.473 ± 0.008 | 0.347 ± 0.041 | 0.341 ± 0.048 |
+| Within ×2 | 57.2% | 78.2% ± 2.0% | 80.0% ± 1.0% |
+| MAE (log₁₀ h) | 0.345 | 0.229 ± 0.014 | 0.221 ± 0.014 |
+| R² | 0.40 | 0.67 ± 0.08 | 0.68 ± 0.10 |
+
+**Primary contrast M1 vs M0:** −0.131, 95% CI [−0.236, −0.001]. The interval now excludes 0,
+but only just: the result is "better" by the protocol's rule with no margin. Per-repeat RMSE
+0.30–0.47 (repeat 1 is the outlier at 0.466).
+
+α chosen in the 50 outer folds: 0.01 ×11, 0.1 ×3, 1 ×6, 10 ×21, 100 ×9. Full fit: α = 1.
+
+**Full development fit:** C = 14.56 (95% CI 12.59 to 17.32).
+
+| Element | β (LMP per wt%) | 95% CI | CI sign | Expected (protocol §7) | Life factor per wt% at 1000 °C |
+| --- | --- | --- | --- | --- | --- |
+| Re | 152.3 | 79.0 to 209.3 | positive | + (largest) | ×1.32 |
+| W | 108.0 | 50.9 to 154.1 | positive | + | ×1.22 |
+| Ta | 66.2 | 0.3 to 130.2 | positive | + | ×1.13 |
+| Al | 223.8 | −94.6 to 371.3 | includes 0 | + | ×1.50 |
+| Mo | 80.7 | −65.8 to 177.2 | includes 0 | + (< W) | ×1.16 |
+| Ti | 24.6 | −171.9 to 148.2 | includes 0 | small | ×1.05 |
+| Cr | −60.0 | −122.2 to 6.6 | includes 0 | small or − | ×0.90 |
+| Co | −5.7 | −36.5 to 17.4 | includes 0 | small or − | ×0.99 |
+| C | −6428 | −10060 to −2007 | negative | not specified | — |
+| B | −7362 | −10662 to −2595 | negative | not specified | — |
+| Y | −3562 | −7984 to 1726 | includes 0 | not specified | — |
+| Nb | 189.3 | −112.0 to 389.7 | includes 0 | not specified | — |
+| Hf | 327.5 | −1189 to 1170 | includes 0 | not specified | — |
+
+Sign check: high-confidence rows agree (Re, W positive; Re largest of the two). Ta agrees.
+Al, Mo, Ti, Cr and Co are not resolved. All point estimates now point the expected way
+(Ti, expected small, is +25 with a wide interval); Mo has turned positive and Mo < W as expected. The smaller α (1
+instead of 100) gives larger, less shrunk coefficients and wider intervals. The trace elements
+C, B and Y again take very large per-wt% values.
+
+VIF: composition terms 1.8–8.1 (Hf/T now 2.5); physics terms unchanged. Sanity checks pass
+(0 of 208 tests with life rising in T or stress; no implausible predictions).
+
+### Exploratory (after the corrected run)
+
+- The repeat-to-repeat spread is still large (± 0.048). The largest errors now come from
+  **G001** (4 tests): M1 misses it by up to 3.1 log units in one repeat, while M0's mean error on
+  it is 0.36. G001 is at the edge of the composition space: highest W (12), highest C (0.10) and,
+  after the correction, the only alloy with Hf = 2.0 (next is 0.5). When G001 is a test alloy,
+  the C and Hf coefficients are extrapolated.
+- G001's composition (Cr 9, Co 10, W 12, Al 5, Ti 2, Hf 2, C 0.10, B 0.015) resembles MAR-M200 + Hf,
+  a directionally solidified, grain-boundary-strengthened alloy rather than a single crystal.
+  This is a question for the data rules (single crystals only), not evidence of an error, and
+  **no change has been made**. Worth checking against the source paper.
+- Reading for the poster: composition clearly carries information (the grouped model is
+  stable and significant; M1's point estimate is a 28% cut in RMSE), but 13 free per-element
+  coefficients on 83 alloys are fragile, mainly because of trace elements and edge alloys.
+  This supports M5 keeping a simple physics backbone.
 
 Reproduce: `uv run python scripts/run_m1.py` (seed 20261121, under a minute).
