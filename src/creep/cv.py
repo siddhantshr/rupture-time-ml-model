@@ -1,6 +1,6 @@
 """Repeated grouped K-fold CV by alloy (game plan, section 6, outer loop)."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import numpy as np
 import pandas as pd
@@ -32,12 +32,14 @@ def repeated_grouped_oof(
     n_splits: int = 5,
     n_repeats: int = 10,
     seed: int = SEED,
+    on_fit: Callable | None = None,
 ) -> np.ndarray:
     """Out-of-fold predictions, shape (n_repeats, n_tests).
 
     Each repeat gives every test exactly one prediction from a model that never
     saw its alloy. A fresh clone is fitted per fold, so any scaling or tuning
-    inside the model stays inside the fold.
+    inside the model stays inside the fold. `on_fit(repeat, fitted_model)` is called after
+    each fold's fit, e.g. to record which hyperparameter the inner CV chose.
     """
     rng = np.random.default_rng(seed)
     oof = np.full((n_repeats, len(df)), np.nan)
@@ -45,5 +47,7 @@ def repeated_grouped_oof(
         for train, test in grouped_kfold(groups, n_splits, rng):
             fitted = clone(model).fit(df.iloc[train], y[train])
             oof[r, test] = fitted.predict(df.iloc[test])
+            if on_fit is not None:
+                on_fit(r, fitted)
     assert not np.isnan(oof).any(), "some tests got no out-of-fold prediction"
     return oof

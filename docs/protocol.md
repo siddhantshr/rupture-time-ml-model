@@ -33,6 +33,7 @@ Commit these to git with a date before running any model. Anything decided after
 - [ ] Locked holdout scored exactly once, on 1 Dec, if the dataset qualifies (section 6)
 - [ ] Random seeds fixed; every number on the poster produced by a script
 - [ ] Ideas that come after seeing results are reported as exploratory, never as the main result
+- [ ] Every important result is recorded in `RESULTS.md` (committed, with its date) as soon as it is produced; the report is written from that file. Large per-row outputs such as out-of-fold predictions stay in `results/`, which git ignores *(added 20 Nov 2026, after M0; a record-keeping rule, no change to the analysis)*
 
 ## 3. Data rules: which tests count
 
@@ -111,6 +112,8 @@ Six models, nested so each step adds one idea, all run through the same folds. M
 | M5 | M1 plus shallow gradient boosting on M1's residuals | ML correction on top of physics | Does ML add anything beyond composition-aware physics? | Depth 2; trees 100, 300 |
 
 Fixed settings: learning rate 0.05 and row subsampling 0.8 for the boosting models, 500 trees for the forest, all random seeds fixed. Features are standardised inside each fold for M1 and M2.
+
+*Clarification (added 25 Nov 2026, before any M1 result): in M1 the ridge penalty applies to the composition terms cᵢ/T only; the three physics terms 1/T, s/T, s²/T are unpenalised, so a very large α reduces M1 exactly to M0. α is chosen by grouped 3-fold CV inside each outer training set; the full-data fit chooses it the same way on all development alloys, and βᵢ intervals come from 2,000 alloy-bootstrap refits at that α.*
 
 **Monotone constraints (M4).** Life must fall as temperature or stress rises. Gradient boosting libraries such as XGBoost can enforce this: life constrained to increase with 1/T and decrease with log₁₀ σ. With small data this stops the model learning unphysical wiggles, and it is a point judges appreciate.
 

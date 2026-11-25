@@ -39,3 +39,18 @@ Merged groups: G017 (3 compositions), G037 (2; differ only by 0.2 Hf), G056 (2),
 | Re generations (alloys) | 0%: 15 · ~3%: 70 · ≥ 4%: 19 |
 
 104 alloys ≥ 25, so the locked holdout (section 6) applies.
+
+## Locked holdout: data/holdout_alloys.txt
+
+Picked 2026-11-20, before any model saw the real data. 20% of alloys per Re generation
+(alloy's Re: 0 / > 0 and < 4 / ≥ 4 wt%), drawn with numpy `default_rng(20261121)` from the
+alloy names sorted within each generation.
+
+| Generation | Alloys | Held out |
+| --- | --- | --- |
+| Re 0 | 15 | 3 |
+| Re ~3 | 70 | 14 |
+| Re ≥ 4 | 19 | 4 |
+| Total | 104 | 21 alloys, 55 tests |
+
+Development set: 83 alloys, 208 tests. The holdout is scored once, on 1 Dec.
