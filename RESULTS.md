@@ -11,7 +11,7 @@ Protocol: [docs/protocol.md](docs/protocol.md). Data and holdout: [data/CLEANING
 | M0 Larson–Miller, fitted C | Done 2026-11-20 | 0.473 ± 0.008 | 57.2% |
 | M1 Composition-shifted LMP (original data) | Done 2026-11-25 | 0.347 ± 0.041 | 78.2% |
 | M1 after G044 Hf correction | Done 2026-11-25 | 0.341 ± 0.048 | 80.0% |
-| M2 Ridge, plain features | Not run | | |
+| M2 Ridge, plain features | Done 2026-11-25 (corrected data) | 0.418 ± 0.064 | 68.6% |
 | M3 Random forest | Not run | | |
 | M4 Monotone gradient boosting | Not run | | |
 | M5 M1 + boosted residuals | Not run | | |
@@ -23,6 +23,13 @@ Primary contrasts (95% bootstrap interval of the RMSE difference over alloys):
 | M1 vs M0, original data | Does composition help? | −0.125 [−0.226, +0.009]: interval includes 0, so **not significant** by the protocol's rule (narrowly) |
 | M1 vs M0, after G044 correction | Does composition help? | −0.131 [−0.236, −0.001]: interval just excludes 0, so **better** by the protocol's rule, on the edge |
 | M5 vs M1 | Does ML add anything beyond physics? | Not run |
+
+Secondary contrasts (pre-declared 25 Nov, same method):
+
+| Contrast | Question | Result |
+| --- | --- | --- |
+| M2 vs M1 | Does the physics form beat a generic linear fit? | +0.077 [+0.043, +0.118]: M2 is **worse**, so yes |
+| M2 vs M0 | Does a generic linear fit with composition beat physics alone? | −0.054 [−0.151, +0.065]: not significant |
 
 Locked holdout (scored once, 1 Dec): not scored.
 
@@ -280,3 +287,70 @@ VIF: composition terms 1.8–8.1 (Hf/T now 2.5); physics terms unchanged. Sanity
   This supports M5 keeping a simple physics backbone.
 
 Reproduce: `uv run python scripts/run_m1.py` (seed 20261121, under a minute).
+
+## M2: ridge on plain features
+
+Run 2026-11-25 on the corrected development set (M2 is new, so there is no "before G044"
+run), same 10 × 5 grouped splits as M0 and M1. Model: log₁₀ t_r = b₀ + Σ bᵢcᵢ + b_T/T + b_σ log₁₀σ,
+13 elements in wt%, standard ridge with every feature penalised (protocol clarification of
+25 Nov), α from {0.01, 0.1, 1, 10, 100} by inner grouped 3-fold CV. Code commit `46a23d3`.
+
+**Grouped CV, 10 repeats** (same splits)
+
+| Metric | M0 | M1 | M2 |
+| --- | --- | --- | --- |
+| RMSE (log₁₀ h) | 0.473 ± 0.008 | 0.341 ± 0.048 | 0.418 ± 0.064 |
+| Within ×2 | 57.2% | 80.0% | 68.6% ± 5.6% |
+| MAE (log₁₀ h) | 0.345 | 0.221 | 0.283 ± 0.038 |
+| R² | 0.40 | 0.68 | 0.52 ± 0.15 |
+
+Per-repeat M2 RMSE 0.30–0.52. α chosen in the 50 outer folds: 0.01 ×30, 0.1 ×5, 1 ×5, 10 ×2,
+100 ×8. Full fit: α = 0.01 (bottom of the grid), intercept −5.063.
+
+**Secondary contrasts:** M2 − M1 = +0.077, 95% CI [+0.043, +0.118]: the Larson–Miller form with
+composition/T beats a generic linear fit on the same inputs. M2 − M0 = −0.054, 95% CI
+[−0.151, +0.065]: adding composition without the physics form does not reliably beat physics alone.
+
+**Full development fit** (bᵢ = change in log₁₀ life per wt%, the same at every temperature;
+95% bootstrap CI over alloys at α = 0.01)
+
+| Feature | Coefficient | 95% CI | CI sign | Expected | Life factor per wt% |
+| --- | --- | --- | --- | --- | --- |
+| Re | 0.113 | 0.029 to 0.167 | positive | + (largest) | ×1.30 |
+| W | 0.096 | 0.038 to 0.147 | positive | + | ×1.25 |
+| Ta | 0.070 | −0.004 to 0.129 | includes 0 | + | ×1.18 |
+| Al | 0.194 | −0.109 to 0.332 | includes 0 | + | ×1.56 |
+| Mo | 0.071 | −0.088 to 0.156 | includes 0 | + (< W) | ×1.18 |
+| Ti | −0.003 | −0.229 to 0.102 | includes 0 | small | ×0.99 |
+| Cr | −0.043 | −0.107 to 0.016 | includes 0 | small or − | ×0.91 |
+| Co | 0.002 | −0.023 to 0.022 | includes 0 | small or − | ×1.00 |
+| C | −4.49 | −9.11 to −0.96 | negative | not specified | — |
+| B | −6.25 | −10.51 to −2.38 | negative | not specified | — |
+| Y | −5.43 | −11.06 to −0.77 | negative | not specified | — |
+| Nb | 0.144 | −0.143 to 0.311 | includes 0 | not specified | — |
+| Hf | 0.248 | −0.302 to 2.185 | includes 0 | not specified | — |
+| 1/T (K) | 19434 | 13489 to 25550 | positive | + (life falls as T rises) | — |
+| log₁₀ σ | −4.31 | −5.55 to −2.99 | negative | − (life falls as σ rises) | — |
+
+Agreement with M1: Re and W are again the only major elements with intervals clear of zero,
+Re the larger per wt%; every major-element point estimate points the expected way. The
+stress exponent (−4.3) is in the usual range for power-law creep. The trace elements C, B and
+Y again take very large per-wt% values. Because M2's form fits worse than M1's, its
+coefficient intervals are less trustworthy (a synthetic dry run with a Larson–Miller truth
+produced spurious "significant" coefficients for M2); M1's coefficients remain the ones to
+interpret.
+
+**Sanity checks** (full fit): b_T > 0 and b_σ < 0 in the fit and in 100% of bootstrap refits,
+so life falls with T and σ everywhere; 0 of 208 tests violate monotonicity; no implausible
+predictions.
+
+### Exploratory (after seeing M2 results)
+
+- As for M1, the largest errors come from **G001**: M2 misses it by up to 2.96 log units
+  (mean 1.04) while M0's mean error is 0.36; G001 alone gives 18% of M2's squared error. Next:
+  G017, G097, G096, G083. G001's status (single crystal or a DS alloy like MAR-M200 + Hf) is
+  still unchecked; nothing has been changed.
+- The inner-CV RMSE of the full fit is not monotone in α (0.363 at 0.01, 0.615 at 10,
+  0.467 at 100), another sign that a few edge alloys dominate the error.
+
+Reproduce: `uv run python scripts/run_m2.py` (seed 20261121, under a minute).
