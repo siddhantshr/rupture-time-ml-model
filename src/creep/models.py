@@ -8,7 +8,14 @@ from sklearn.linear_model import LinearRegression
 
 from . import SEED
 from .cv import grouped_kfold
-from .features import GROUP_COL, composition_features, physics_features, single_elements
+from .features import (
+    ELEMENTS,
+    GROUP_COL,
+    composition_features,
+    physics_features,
+    plain_features,
+    single_elements,
+)
 
 N_PHYSICS = 3  # 1/T, s/T, s^2/T
 ALPHAS = (0.01, 0.1, 1.0, 10.0, 100.0)  # ridge grid from the game plan, section 5
@@ -72,6 +79,33 @@ def fit_partial_ridge(
     return coef, intercept
 
 
+def select_alpha(
+    Z: np.ndarray,
+    y: np.ndarray,
+    groups: np.ndarray,
+    penalized: np.ndarray,
+    alphas: tuple,
+    inner_splits: int,
+    seed: int,
+) -> tuple[float, dict]:
+    """Pick alpha by grouped K-fold CV over the alloys in (Z, y); returns (alpha, inner RMSE per alpha).
+
+    Called inside fit(), so it only ever sees the training alloys of the outer fold.
+    A single alpha skips tuning and returns an empty RMSE dict.
+    """
+    alphas = tuple(alphas)
+    if len(alphas) == 1:
+        return float(alphas[0]), {}
+    sse = dict.fromkeys(alphas, 0.0)
+    rng = np.random.default_rng(seed)
+    for tr, te in grouped_kfold(groups, inner_splits, rng):
+        for a in alphas:
+            coef, b0 = fit_partial_ridge(Z[tr], y[tr], penalized, a)
+            sse[a] += float(np.sum((Z[te] @ coef + b0 - y[te]) ** 2))
+    rmse = {a: float(np.sqrt(v / len(y))) for a, v in sse.items()}
+    return float(min(alphas, key=lambda a: rmse[a])), rmse
+
+
 class M1CompositionLMP(RegressorMixin, BaseEstimator):
     """M1: Larson-Miller master curve shifted by composition.
 
@@ -101,20 +135,9 @@ class M1CompositionLMP(RegressorMixin, BaseEstimator):
         penalized = np.r_[np.zeros(N_PHYSICS, bool), np.ones(len(self.composition_), bool)]
         alphas = tuple(self.alphas)
 
-        self.inner_rmse_ = {}
-        if len(alphas) == 1:
-            self.alpha_ = float(alphas[0])
-        else:
-            groups = X[GROUP_COL].to_numpy()
-            sse = dict.fromkeys(alphas, 0.0)
-            rng = np.random.default_rng(self.seed)
-            for tr, te in grouped_kfold(groups, self.inner_splits, rng):
-                for a in alphas:
-                    coef, b0 = fit_partial_ridge(Z[tr], y[tr], penalized, a)
-                    sse[a] += float(np.sum((Z[te] @ coef + b0 - y[te]) ** 2))
-            self.inner_rmse_ = {a: float(np.sqrt(v / len(y))) for a, v in sse.items()}
-            self.alpha_ = float(min(alphas, key=lambda a: self.inner_rmse_[a]))
-
+        self.alpha_, self.inner_rmse_ = select_alpha(
+            Z, y, X[GROUP_COL].to_numpy(), penalized, alphas, self.inner_splits, self.seed
+        )
         self.coef_, self.intercept_ = fit_partial_ridge(Z, y, penalized, self.alpha_)
         self.a_ = self.coef_[:N_PHYSICS].copy()
         self.C_ = -self.intercept_
@@ -123,3 +146,36 @@ class M1CompositionLMP(RegressorMixin, BaseEstimator):
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         return self._design(X) @ self.coef_ + self.intercept_
+
+
+class M2PlainRidge(RegressorMixin, BaseEstimator):
+    """M2: generic ridge on the plain feature set (no Larson-Miller structure).
+
+        log10 t_r = b0 + sum_i b_i c_i + b_T (1/T) + b_s log10(stress)
+
+    Standard ridge: every feature is penalised. alpha is chosen from `alphas` by
+    grouped K-fold CV over the training alloys passed to fit(), as for M1.
+    b_i is the change in log10 life per wt% of element i, the same at every temperature.
+    """
+
+    def __init__(self, alphas=ALPHAS, inner_splits=3, seed=SEED):
+        self.alphas = alphas
+        self.inner_splits = inner_splits
+        self.seed = seed
+
+    def fit(self, X: pd.DataFrame, y: np.ndarray):
+        self.elements_ = [e for e in ELEMENTS if e in X.columns]
+        Z = plain_features(X, self.elements_)
+        penalized = np.ones(Z.shape[1], bool)
+        self.alpha_, self.inner_rmse_ = select_alpha(
+            Z, y, X[GROUP_COL].to_numpy(), penalized, self.alphas, self.inner_splits, self.seed
+        )
+        self.coef_, self.intercept_ = fit_partial_ridge(Z, y, penalized, self.alpha_)
+        n = len(self.elements_)
+        self.b_ = dict(zip(self.elements_, self.coef_[:n].tolist()))
+        self.b_inv_T_ = float(self.coef_[n])
+        self.b_log_stress_ = float(self.coef_[n + 1])
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        return plain_features(X, self.elements_) @ self.coef_ + self.intercept_

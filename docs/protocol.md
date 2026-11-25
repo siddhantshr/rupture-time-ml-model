@@ -115,6 +115,8 @@ Fixed settings: learning rate 0.05 and row subsampling 0.8 for the boosting mode
 
 *Clarification (added 25 Nov 2026, before any M1 result): in M1 the ridge penalty applies to the composition terms cᵢ/T only; the three physics terms 1/T, s/T, s²/T are unpenalised, so a very large α reduces M1 exactly to M0. α is chosen by grouped 3-fold CV inside each outer training set; the full-data fit chooses it the same way on all development alloys, and βᵢ intervals come from 2,000 alloy-bootstrap refits at that α.*
 
+*Clarification (added 25 Nov 2026, before any M2 result): M2 is standard ridge, so every plain feature (element wt%, 1/T, log₁₀ σ) is penalised; α is chosen by grouped 3-fold CV inside each outer training set, as for M1. M2 vs M1 (does the physics form beat a generic linear fit?) and M2 vs M0 are secondary contrasts, computed with the same paired alloy bootstrap; they do not replace the two primary contrasts.*
+
 **Monotone constraints (M4).** Life must fall as temperature or stress rises. Gradient boosting libraries such as XGBoost can enforce this: life constrained to increase with 1/T and decrease with log₁₀ σ. With small data this stops the model learning unphysical wiggles, and it is a point judges appreciate.
 
 **Why M5 is the best bet.** It keeps the physics backbone, so it behaves sensibly at temperatures and stresses near the edge of the data. The shallow trees only correct what the backbone misses. If M5 doesn't beat M1, that is itself a result: at this data size, linear physics already captures what composition tells you.

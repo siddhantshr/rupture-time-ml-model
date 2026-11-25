@@ -62,6 +62,14 @@ def composition_features(df: pd.DataFrame, composition: dict[str, list[str]]) ->
     return np.column_stack(cols) / T[:, None]
 
 
+def plain_features(df: pd.DataFrame, elements: list[str]) -> np.ndarray:
+    """Plain feature set (game plan, section 4): element wt%, then 1/T, log10 stress.
+
+    Used by M2, M3, M4 and M5's correction. No Larson-Miller structure.
+    """
+    return np.column_stack([df[elements].to_numpy(float), 1.0 / kelvin(df), log_stress(df)])
+
+
 def validate(df: pd.DataFrame) -> None:
     missing = [c for c in REQUIRED if c not in df.columns]
     if missing:

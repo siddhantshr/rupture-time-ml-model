@@ -19,26 +19,13 @@ from creep import SEED
 from creep.checks import monotonicity, plausibility
 from creep.cv import repeated_grouped_oof
 from creep.data import describe, load_development
+from creep.expected import EXPECTED, ci_sign
 from creep.features import GROUP_COL, GROUPED, composition_features, physics_features, single_elements, target
 from creep.metrics import per_repeat, summarize
 from creep.models import M0LarsonMiller, M1CompositionLMP
 from creep.stats import bootstrap_contrast, bootstrap_fits, intervals, vif
 
-# Expected sign of beta, committed in docs/protocol.md section 7 (before any M1 result).
-EXPECTED = {
-    "Re": "+ (largest)", "W": "+", "Ta": "+", "Al": "+", "Mo": "+ (< W)",
-    "Ti": "small", "Cr": "small or -", "Co": "small or -",
-    "Al+Ti+Ta": "+", "Re+W+Mo": "+",
-}
 REF_T_K = 1000 + 273.15  # for reading beta as a life factor per wt%
-
-
-def ci_sign(low: float, high: float) -> str:
-    if low > 0:
-        return "positive"
-    if high < 0:
-        return "negative"
-    return "includes 0"
 
 
 def run_variant(name, model, df, y, groups, args, oof_m0):
