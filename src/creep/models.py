@@ -3,7 +3,8 @@ and builds its own features, so CV and checks treat all models the same way."""
 
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, RegressorMixin
+from sklearn.base import BaseEstimator, RegressorMixin, clone
+from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
 
 from . import SEED
@@ -179,3 +180,82 @@ class M2PlainRidge(RegressorMixin, BaseEstimator):
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         return plain_features(X, self.elements_) @ self.coef_ + self.intercept_
+
+
+def oof_residuals(
+    model, X: pd.DataFrame, y: np.ndarray, n_splits: int, seed: int
+) -> np.ndarray:
+    """y minus out-of-fold predictions of `model`, from grouped K-fold over the alloys in X.
+
+    Every residual comes from a model that never saw that test's alloy, so residuals are
+    not shrunk by in-sample fitting.
+    """
+    groups = X[GROUP_COL].to_numpy()
+    pred = np.full(len(y), np.nan)
+    rng = np.random.default_rng(seed)
+    for tr, te in grouped_kfold(groups, n_splits, rng):
+        pred[te] = clone(model).fit(X.iloc[tr], y[tr]).predict(X.iloc[te])
+    assert not np.isnan(pred).any()
+    return y - pred
+
+
+class M5ResidualBoost(RegressorMixin, BaseEstimator):
+    """M5: M1 plus shallow gradient boosting on M1's out-of-fold residuals.
+
+        prediction = M1(X) + booster(plain features of X)
+
+    The booster (depth 2, learning rate 0.05, row subsampling 0.8) learns what M1 gets
+    wrong. Its targets are M1's out-of-fold residuals within the training data
+    (grouped `residual_splits`-fold), so they are honest errors. The number of trees is
+    chosen from `n_trees` by grouped `inner_splits`-fold CV over the training alloys,
+    using staged predictions of one fit with the largest count.
+    """
+
+    def __init__(self, n_trees=(100, 300), max_depth=2, learning_rate=0.05, subsample=0.8,
+                 residual_splits=5, inner_splits=3, alphas=ALPHAS, seed=SEED):
+        self.n_trees = n_trees
+        self.max_depth = max_depth
+        self.learning_rate = learning_rate
+        self.subsample = subsample
+        self.residual_splits = residual_splits
+        self.inner_splits = inner_splits
+        self.alphas = alphas
+        self.seed = seed
+
+    def _fit_parts(self, X: pd.DataFrame, y: np.ndarray, n: int):
+        base = M1CompositionLMP(alphas=self.alphas, seed=self.seed)
+        resid = oof_residuals(base, X, y, self.residual_splits, self.seed)
+        m1 = clone(base).fit(X, y)
+        elements = [e for e in ELEMENTS if e in X.columns]
+        booster = GradientBoostingRegressor(
+            n_estimators=n, max_depth=self.max_depth, learning_rate=self.learning_rate,
+            subsample=self.subsample, random_state=self.seed,
+        ).fit(plain_features(X, elements), resid)
+        return m1, booster, elements, resid
+
+    def fit(self, X: pd.DataFrame, y: np.ndarray):
+        trees = tuple(sorted(self.n_trees))
+        self.inner_rmse_ = {}
+        if len(trees) == 1:
+            self.n_trees_ = trees[0]
+        else:
+            groups = X[GROUP_COL].to_numpy()
+            sse = dict.fromkeys(trees, 0.0)
+            rng = np.random.default_rng(self.seed)
+            for tr, te in grouped_kfold(groups, self.inner_splits, rng):
+                m1, booster, elements, _ = self._fit_parts(X.iloc[tr], y[tr], trees[-1])
+                base = m1.predict(X.iloc[te])
+                for k, corr in enumerate(booster.staged_predict(plain_features(X.iloc[te], elements)), start=1):
+                    if k in sse:
+                        sse[k] += float(np.sum((base + corr - y[te]) ** 2))
+            self.inner_rmse_ = {k: float(np.sqrt(v / len(y))) for k, v in sse.items()}
+            self.n_trees_ = min(trees, key=lambda k: self.inner_rmse_[k])
+        self.m1_, self.booster_, self.elements_, self.residuals_ = self._fit_parts(X, y, self.n_trees_)
+        return self
+
+    def correction(self, X: pd.DataFrame) -> np.ndarray:
+        """The booster's change to M1's prediction (log10 h)."""
+        return self.booster_.predict(plain_features(X, self.elements_))
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        return self.m1_.predict(X) + self.correction(X)
