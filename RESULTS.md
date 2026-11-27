@@ -14,7 +14,7 @@ Protocol: [docs/protocol.md](docs/protocol.md). Data and holdout: [data/CLEANING
 | M2 Ridge, plain features | Done 2026-11-25 (corrected data) | 0.418 ± 0.064 | 68.6% |
 | M3 Random forest | Not run | | |
 | M4 Monotone gradient boosting | Not run | | |
-| M5 M1 + boosted residuals | Not run | | |
+| M5 M1 + boosted residuals | Done 2026-11-27 (corrected data) | 0.371 ± 0.036 | 78.7% |
 
 Primary contrasts (95% bootstrap interval of the RMSE difference over alloys):
 
@@ -22,14 +22,20 @@ Primary contrasts (95% bootstrap interval of the RMSE difference over alloys):
 | --- | --- | --- |
 | M1 vs M0, original data | Does composition help? | −0.125 [−0.226, +0.009]: interval includes 0, so **not significant** by the protocol's rule (narrowly) |
 | M1 vs M0, after G044 correction | Does composition help? | −0.131 [−0.236, −0.001]: interval just excludes 0, so **better** by the protocol's rule, on the edge |
-| M5 vs M1 | Does ML add anything beyond physics? | Not run |
+| M5 vs M1 | Does ML add anything beyond physics? | +0.029 [−0.010, +0.073]: interval includes 0, so **same or worse**: ML adds nothing |
 
-Secondary contrasts (pre-declared 25 Nov, same method):
+**Outcome-table row (protocol §9), corrected data:** M1 vs M0 "better" and M5 vs M1 "same or worse" →
+*"Composition matters; a physics-informed linear model is enough at this data size."* M1 vs M0 is
+better only at the edge (upper end −0.001); on the original data it was "same", which would put the
+project in the last row instead. Both facts belong on the poster.
+
+Secondary contrasts (pre-declared before each run, same method):
 
 | Contrast | Question | Result |
 | --- | --- | --- |
 | M2 vs M1 | Does the physics form beat a generic linear fit? | +0.077 [+0.043, +0.118]: M2 is **worse**, so yes |
 | M2 vs M0 | Does a generic linear fit with composition beat physics alone? | −0.054 [−0.151, +0.065]: not significant |
+| M5 vs M0 | Does physics + ML beat physics alone? | −0.102 [−0.205, +0.021]: not significant |
 
 Locked holdout (scored once, 1 Dec): not scored.
 
@@ -354,3 +360,46 @@ predictions.
   0.467 at 100), another sign that a few edge alloys dominate the error.
 
 Reproduce: `uv run python scripts/run_m2.py` (seed 20261121, under a minute).
+
+## M5: M1 + boosted residuals
+
+Run 2026-11-27 on the corrected development set, same 10 × 5 grouped splits. Model: M1 backbone
+plus scikit-learn gradient boosting (depth 2, learning rate 0.05, subsample 0.8) on the plain
+features, trained on M1's out-of-fold residuals within each training set (grouped 5-fold);
+trees (100 or 300) chosen by inner grouped 3-fold CV (protocol clarification of 27 Nov). Code
+commit `dc8d430`.
+
+**Grouped CV, 10 repeats** (same splits)
+
+| Metric | M0 | M1 | M5 |
+| --- | --- | --- | --- |
+| RMSE (log₁₀ h) | 0.473 ± 0.008 | 0.341 ± 0.048 | 0.371 ± 0.036 |
+| Within ×2 | 57.2% | 80.0% | 78.7% ± 2.2% |
+| MAE (log₁₀ h) | 0.345 | 0.221 | 0.233 ± 0.013 |
+| R² | 0.40 | 0.68 | 0.63 ± 0.08 |
+
+Per-repeat M5 RMSE 0.33–0.45. Trees chosen in the 50 outer folds: 100 ×38, 300 ×12; full fit 100.
+
+**Primary contrast M5 vs M1:** +0.029, 95% CI [−0.010, +0.073]. The interval includes 0, and the
+point estimate is slightly worse: the boosted correction does not improve on composition-aware
+physics at this data size. **M5 vs M0** (secondary): −0.102 [−0.205, +0.021], not significant.
+
+**Size of the correction** on unseen alloys (|M5 − M1|, out-of-fold): mean 0.091, 95th percentile
+0.293, max 1.044 log₁₀ h.
+
+**Sanity checks** (full fit): 0 of 208 tests with life rising in T or σ, although monotonicity is
+not enforced; no implausible predictions.
+
+### Exploratory (after seeing M5 results)
+
+- The booster mostly learns alloy-specific offsets, not a general pattern. In the full fit its
+  largest corrections are whole-alloy shifts: **G001** +2.46 log units on average (its mean M1
+  out-of-fold residual is +2.55), G017 −0.70, G005 −0.62, G035 −0.56.
+- Its top features (Ta 0.24, C 0.20, Hf 0.15, Cr 0.14) are the ones that single out G001 (Ta 0,
+  C 0.10, the only Hf 2.0) and a few other edge alloys; T and σ get almost none (0.02 each).
+  Importances are exploratory and describe what the booster used, not physics.
+- On unseen alloys this helps G001 a little (RMSE 1.27 → 1.10) but hurts elsewhere: scoring
+  every alloy except G001, M1 = 0.298 and M5 = 0.343. With one test per alloy for many alloys,
+  alloy offsets learned in training do not carry over to new alloys.
+
+Reproduce: `uv run python scripts/run_m5.py` (seed 20261121, about 30 s).
