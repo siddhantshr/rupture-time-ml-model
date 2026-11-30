@@ -1,0 +1,83 @@
+\chapter{Looking inside the models: coefficients and SHAP}\label{ch:interpret}
+
+A good score is not enough: we also want to know \emph{what} a model learned, and whether it agrees with
+metallurgy. We use two independent windows: \Mone's coefficients (linear, directly physical) and SHAP values
+for \Mfour{} (nonlinear).
+
+\section{Coefficients of \Mone{} and their intervals}
+
+Each $\beta_i$ is the shift of the Larson--Miller master curve per wt\% of element $i$. To know how sure we
+are, we refit \Mone{} on 2000 bootstrap resamples of the alloys and take the middle 95\% of each $\beta_i$.
+\begin{itemize}
+\item Interval entirely above 0: the element clearly raises life (in this data).
+\item Interval entirely below 0: clearly lowers life.
+\item Interval includes 0: the data cannot tell the sign.
+\end{itemize}
+
+\begin{warnbox}[Trace elements]
+C, B and Y are added at $\leq 0.1$ wt\%. ``Per wt\%'' is a meaningless unit for them (nobody adds 1 wt\% B),
+so they get huge coefficients. They most likely stand in for alloy family or data source. Do not interpret
+their $\beta$'s physically.
+\end{warnbox}
+
+\section{SHAP values: theory from zero}
+
+\subsection{The question SHAP answers}
+
+For one prediction from a complicated model, \emph{how much did each input push the prediction up or down}?
+For a linear model this is easy (weight \x{} value). For hundreds of trees it is not. SHAP (SHapley Additive
+exPlanations \cite{lundberg2017}) gives a principled answer.
+
+\subsection{Shapley values from game theory}
+
+In cooperative game theory, players cooperate to earn a payout; the question is how to split it fairly.
+Lloyd Shapley (1953) \cite{shapley} showed there is exactly one way that satisfies a few fairness rules: give
+each player their \emph{average marginal contribution}, averaged over all orders in which players could join.
+
+For a model: the ``players'' are the features, and the ``payout'' is the prediction for one sample minus the
+average prediction. If $F$ is the set of all features and $v(S)$ is the model's expected prediction when only
+the features in set $S$ are known, the Shapley value of feature $i$ is
+\begin{equation}
+\phi_i \;=\; \sum_{S \subseteq F\setminus\{i\}} \frac{|S|!\,(|F|-|S|-1)!}{|F|!}\,\Big[v(S\cup\{i\}) - v(S)\Big].
+\end{equation}
+In words: for every possible group $S$ of other features, see how much adding feature $i$ changes the
+prediction; average these changes with weights that correspond to all joining orders being equally likely.
+
+\subsection{The fairness rules (axioms)}
+\begin{description}
+\item[Additivity (local accuracy):] the contributions add up exactly to the prediction:
+$\;\hat y(x) = \phi_0 + \sum_i \phi_i(x)$, where $\phi_0$ is the average prediction. (We verified this to
+$5\times10^{-15}$.)
+\item[Missingness / dummy:] a feature that never changes the prediction gets $\phi_i = 0$.
+\item[Symmetry:] two features that contribute identically get the same value.
+\item[Consistency:] if a model changes so a feature matters more, its value does not go down.
+\end{description}
+
+\subsection{Computing it: TreeSHAP}
+The formula sums over all $2^{|F|}$ feature subsets: for our 15 features, 32768 subsets per prediction.
+For tree models, TreeSHAP \cite{lundberg2020} computes the exact values much faster by walking the trees. We
+use the \texttt{shap} library's \texttt{TreeExplainer} on the fitted \Mfour.
+
+\subsection{Reading SHAP plots}
+\begin{itemize}
+\item \textbf{SHAP value} of a feature for one test, in $\log_{10}$ hours: $+0.1$ means this feature raised
+that test's predicted life by a factor $10^{0.1} = 1.26$ compared with the average prediction.
+\item \textbf{Global ranking:} the average of $|\phi_i|$ over all tests. Large means the feature moves
+predictions a lot.
+\item \textbf{Dependence plot:} SHAP value of a feature against the feature's value. Shows the shape of its
+effect (rising, falling, levelling off).
+\end{itemize}
+
+\begin{warnbox}[What SHAP is not]
+SHAP explains the \emph{model}, not nature. If two features are correlated (Re, W, Mo, Ta rise and fall
+together across alloy generations), the trees may split on whichever one happens to separate the training
+alloys first, and SHAP will give that one the credit. So a SHAP ranking can disagree with metallurgy even when
+predictions are good. That is exactly what happened here (Section~\ref{sec:shap-results}).
+\end{warnbox}
+
+\section{Collinearity and the variance inflation factor}
+
+The \textbf{variance inflation factor} (VIF) of a feature measures how well the other features predict it:
+$\mathrm{VIF} = 1/(1-R^2_{\text{others}})$. VIF 1 means independent; above 10 means the coefficient cannot be
+pinned down on its own. \Mone's composition features have VIF 1.8--8.1 (acceptable); its physics features
+have VIF in the hundreds (see the warning on \Mzero).

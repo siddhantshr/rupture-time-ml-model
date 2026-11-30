@@ -1,0 +1,172 @@
+\chapter{How we tested the models (the most important chapter)}\label{ch:validation}
+
+Most of this project's value is in \emph{how} the models were tested. A good model tested badly gives
+misleading numbers; this chapter shows how we avoided that.
+
+\section{The question decides the test}
+
+A designer wants to know how a \textbf{new alloy} will behave. So the test must imitate that: the model must
+predict alloys whose tests it never saw. Our data has several tests per alloy (the same alloy at different
+temperatures and stresses). That creates a trap.
+
+\section{Random split vs split by alloy}
+
+\textbf{Cross-validation (CV)} estimates performance on unseen data: split the data into $K$ parts (folds),
+train on $K-1$, predict the remaining one, and rotate so every sample is predicted once by a model that did
+not train on it. The question is \emph{what} gets split.
+
+\begin{itemize}
+\item \textbf{Random split:} individual tests are shuffled into folds. CMSX-4 at 950\degC{} may be in the
+test fold while CMSX-4 at 1050\degC{} is in training. The model only has to predict a new
+\emph{condition} for an alloy it already knows, which is easy: it learns ``this alloy is strong'' from its
+other tests.
+\item \textbf{Split by alloy (grouped CV):} whole alloys go into folds. All tests of an alloy are hidden
+together. The model must predict an alloy it has never seen, from composition alone. This is the real use case.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.55cm,y=0.55cm,font=\small]
+  % Random split
+  \node[anchor=west] at (0,5.4) {\textbf{Random split}: tests of one alloy on both sides};
+  \foreach \i/\lab/\flag in {0/A/0,1/A/1,2/B/0,3/B/0,4/B/1,5/C/0,6/C/0,7/D/1,8/D/0,9/E/0,10/E/1,11/E/0}{
+    \ifnum\flag=1
+      \fill[morange!70] (\i*1.2,3.6) rectangle ++(1,1);
+    \else
+      \fill[mblue!45] (\i*1.2,3.6) rectangle ++(1,1);
+    \fi
+    \node at (\i*1.2+0.5,4.1) {\lab};
+  }
+  % Grouped split
+  \node[anchor=west] at (0,2.4) {\textbf{Split by alloy}: all tests of an alloy together};
+  \foreach \i/\lab/\flag in {0/A/0,1/A/0,2/B/1,3/B/1,4/B/1,5/C/0,6/C/0,7/D/0,8/D/0,9/E/1,10/E/1,11/E/1}{
+    \ifnum\flag=1
+      \fill[morange!70] (\i*1.2,0.6) rectangle ++(1,1);
+    \else
+      \fill[mblue!45] (\i*1.2,0.6) rectangle ++(1,1);
+    \fi
+    \node at (\i*1.2+0.5,1.1) {\lab};
+  }
+  \fill[mblue!45] (0,-0.8) rectangle ++(1,0.7); \node[anchor=west] at (1.2,-0.45) {training};
+  \fill[morange!70] (5,-0.8) rectangle ++(1,0.7); \node[anchor=west] at (6.2,-0.45) {test};
+\end{tikzpicture}
+\caption{Each box is one creep test, labelled by its alloy (A--E). In a random split (top), alloys A, B, D
+and E have tests on both sides, so the model has already seen the alloy. In a split by alloy (bottom), test
+alloys B and E are entirely unseen.}
+\end{figure}
+
+\begin{keybox}[One sentence]
+A random split answers ``can you predict a known alloy at a new condition?''; a split by alloy answers ``can
+you predict a new alloy?''. Many published papers use random splits and report the first while implying the
+second. We use the split by alloy for every result. (This idea is known in materials ML as leave-cluster-out
+validation \cite{meredig2018}.)
+\end{keybox}
+
+\section{Repeated grouped 5-fold CV (the outer loop)}
+
+\begin{enumerate}
+\item Randomly assign the 82 development alloys to 5 groups (about 16 each).
+\item Train on 4 groups, predict all tests of the 5th; rotate through all 5. Now every test has exactly one
+prediction from a model that never saw its alloy (an \textbf{out-of-fold} prediction).
+\item Compute the metrics on these predictions.
+\item Repeat with a new random assignment, 10 times in total, and report mean $\pm$ standard deviation.
+\end{enumerate}
+Repeating matters because with only 82 alloys, which alloys land together changes the score; 10 repeats
+average this luck out and show how much it varies. All models use the \emph{same} 10 assignments (fixed
+random seed 20261121), so comparisons are paired: every model faces exactly the same exams.
+
+\section{Tuning without cheating (nested CV)}\label{sec:nested}
+
+Models have hyperparameters ($\alpha$ for ridge; depth and number of trees for boosting). Choosing them by
+looking at the outer test score would be cheating: the test alloys would influence the model. So inside
+each outer training set we run a separate, smaller \textbf{inner} grouped 3-fold CV, using only the
+training alloys, to pick the hyperparameters. Then the model is refit on the full outer training set with
+those settings and scored once on the outer test alloys.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small, node distance=4mm,
+  box/.style={draw,rounded corners,align=center,minimum height=8mm,inner sep=4pt}]
+\node[box,fill=black!8,text width=11cm] (all) {All 103 alloys (259 tests)};
+\node[box,fill=morange!25,below=of all.south east,anchor=north east,text width=3cm] (hold) {Locked holdout\\21 alloys, scored once};
+\node[box,fill=mblue!15,below=of all.south west,anchor=north west,text width=7.4cm] (dev) {Development set: 82 alloys};
+\node[box,fill=mblue!25,below=of dev,text width=7cm] (outer) {Outer loop: grouped 5-fold CV, repeated 10\x\\train on 4 folds, score the 5th};
+\node[box,fill=mgreen!20,below=of outer,text width=6.6cm] (inner) {Inner loop (inside each outer training set):\\grouped 3-fold CV picks hyperparameters};
+\draw[-{Latex}] (all) -- (dev); \draw[-{Latex}] (all) -- (hold);
+\draw[-{Latex}] (dev) -- (outer); \draw[-{Latex}] (outer) -- (inner);
+\end{tikzpicture}
+\caption{The validation design. The holdout sits outside everything; tuning happens inside each outer
+training set, so no score is computed on data that influenced the model.}
+\end{figure}
+
+\section{The locked holdout (the final exam)}
+
+Even with honest CV, we made choices after seeing CV results: fixing G044, excluding G001, deciding what to
+run next. Such choices can quietly flatter the numbers. The 21 holdout alloys were never touched by any of
+it. At the end, each model was refit on all 82 development alloys and scored \textbf{once} on the holdout,
+with the result reported whatever it showed. The script refuses to run a second time.
+
+\section{Is a difference real? Bootstrap confidence intervals}
+
+\Mone{} may beat \Mzero{} by 0.19 in RMSE, but with 82 alloys, could that be luck? We answer with a
+\textbf{bootstrap over alloys}:
+\begin{enumerate}
+\item Draw 82 alloys \emph{with replacement} from the 82 (some alloys appear twice, some not at all), keeping
+all tests of each drawn alloy.
+\item On this resample, compute RMSE(new model) $-$ RMSE(old model) from the out-of-fold predictions.
+\item Repeat 2000 times. The middle 95\% of the 2000 differences is the \textbf{95\% confidence interval}.
+\end{enumerate}
+We resample \emph{alloys}, not tests, because tests of the same alloy are not independent; resampling tests
+would make intervals too narrow.
+
+\begin{keybox}[The decision rule (fixed in advance)]
+A model counts as \textbf{better} only if the whole 95\% interval of the RMSE difference is below zero. If
+the interval includes zero, the result is ``same or worse''.
+\end{keybox}
+
+\section{Writing the rules down first (pre-registration)}
+
+The protocol (\texttt{docs/protocol.md}) was committed to git on 21 November, before any model touched the
+real data. It fixed the models, the hyperparameter grids, the splits, the metrics, the two primary questions,
+the decision rule and the expected element signs. Every later change was added as a dated ``clarification''
+\emph{before} the model it concerned was run, and each model's code was committed before it was run on real
+data. Git timestamps prove the order.
+
+\begin{whybox}
+With five models, four metrics and several feature sets, it is easy (even without meaning to) to keep trying
+things until one number looks good and then report that. Judges and reviewers know this. Fixing the rules in
+advance makes every result defensible, including the negative ones. Anything decided after seeing results is
+labelled \emph{exploratory} and reported beside, never instead of, the planned result.
+\end{whybox}
+
+\section{Every outcome had a headline before we started}\label{sec:outcomes}
+
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+\Mone{} vs \Mzero & \Mfive{} vs \Mone & Headline \\
+\midrule
+Better & Better & Composition matters, and ML captures effects beyond linear physics \\
+\textbf{Better} & \textbf{Same or worse} & \textbf{Composition matters; a physics-informed linear model is enough} \\
+Same or worse & Better & Composition's effect is nonlinear; only flexible models pick it up \\
+Same or worse & Same or worse & The Larson--Miller curve is hard to beat at this data size \\
+\bottomrule
+\end{tabular}
+\end{center}
+We landed in the second row (bold). Because all four rows were written down first, the result could not
+steer the story.
+
+\section{Sanity checks}
+
+Before any result is trusted:
+\begin{itemize}
+\item \textbf{No leakage:} the code asserts that no alloy is on both sides of any split.
+\item \textbf{Tuning inside folds only:} hyperparameters are chosen inside each training set.
+\item \textbf{Monotonicity:} for every test, predicted life must fall as $T$ or $\sigma$ rises over the data
+range. Checked for every model (built in for \Mzero, \Mone, \Mfour).
+\item \textbf{Plausibility:} no prediction below 3 minutes or above $10^6$ hours.
+\item \textbf{Shuffled-target control:} retrain \Mfour{} on randomly shuffled lives. It should learn nothing
+($R^2 \approx 0$ or below). A high score would reveal a leak.
+\end{itemize}
+All checks passed for every model.

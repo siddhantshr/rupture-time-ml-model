@@ -1,0 +1,107 @@
+\chapter{The model ladder}\label{ch:models}
+
+\section{The idea of a ladder}
+
+Instead of throwing many unrelated algorithms at the data, we built a \textbf{ladder}: each model adds
+exactly one idea to a simpler one, and all are scored on identical splits. Then every difference between
+neighbours has a clear meaning (``this is what composition adds'', ``this is what ML adds'').
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l l X l}
+\toprule
+ID & Model & Adds / question & Tuned by inner CV \\
+\midrule
+\Mzero & Larson--Miller, fitted $C$ & Baseline: temperature and stress only & nothing \\
+\Mone & Composition-shifted Larson--Miller & Does composition help? (primary) & ridge $\alpha$ \\
+\Mtwo & Plain ridge regression & Does the physics form matter? & ridge $\alpha$ \\
+M3 & Random forest & How does a standard ML model do? & \emph{cut for time} \\
+\Mfour & Gradient boosting, monotone in $T$, $\sigma$ & Does physics-constrained ML do better? & depth, trees \\
+\Mfive & \Mone{} + boosted residuals & Does ML add anything beyond physics? (primary) & trees \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Main ladder: \Mzero{} $\to$ \Mone{} $\to$ \Mfive. \Mtwo{} and \Mfour{} show what generic ML does.
+
+\section{\Mzero: Larson--Miller with fitted $C$}
+
+\begin{equation}
+\log_{10} t_r = a_0\,\frac{1}{T} + a_1\,\frac{s}{T} + a_2\,\frac{s^2}{T} - C,\qquad s=\log_{10}\sigma .
+\end{equation}
+Four numbers, fitted by ordinary least squares. It knows nothing about composition: one master curve for all
+alloys, so every difference between alloys ends up in its error. That is the room for \Mone{} to improve.
+
+\textbf{Fitted values} (development set): $C = 13.6$ (lower than the textbook 20; fitting it makes the
+baseline as strong as possible).
+
+\begin{warnbox}[Collinearity]
+The three features $1/T$, $s/T$, $s^2/T$ are almost copies of each other (correlations 0.97--0.997;
+variance inflation factors 88--1168, where above 10 is considered high). The fitted \emph{curve} and the
+predictions are stable, but the individual numbers $a_0, a_1, a_2$ (and $C$) are not. Quote $C$ and the
+curve, never the individual $a$'s.
+\end{warnbox}
+
+\section{\Mone: composition-shifted Larson--Miller}
+
+\begin{equation}
+\log_{10} t_r = \frac{a_0 + a_1 s + a_2 s^2}{T} + \sum_{i=1}^{13} \beta_i\,\frac{c_i}{T} - C .
+\end{equation}
+13 elements (Re, Co, Al, Ti, W, Mo, Cr, Ta, C, B, Y, Nb, Hf), each with its own $\beta_i$. Ridge penalty on
+the $\beta$'s only, $\alpha$ chosen by inner grouped 3-fold CV from $\{0.01, 0.1, 1, 10, 100\}$.
+Confidence intervals for each $\beta_i$ come from 2000 bootstrap refits over alloys.
+
+\textbf{Grouped-element variant} (robustness check): instead of 13 separate elements, five combined
+features: Al+Ti+Ta ($\gamma'$ formers), Re+W+Mo (refractory elements), Re (extra), Cr, Co. Fewer
+parameters, so less fragile with correlated elements.
+
+\section{\Mtwo: plain ridge regression}
+
+\begin{equation}
+\log_{10} t_r = b_0 + \sum_i b_i c_i + b_T\,\frac{1}{T} + b_\sigma \log_{10}\sigma .
+\end{equation}
+Same inputs as \Mone, but without the Larson--Miller structure: each element changes log life by the same
+amount at every temperature, and all weights are penalised. Comparing \Mtwo{} with \Mone{} asks whether the
+physics form itself is worth anything.
+
+\section{\Mfour: gradient boosting with monotone constraints}
+
+Gradient-boosted trees (scikit-learn \texttt{HistGradientBoostingRegressor}) on the plain features (13
+element wt\%, $1/T$, $\log_{10}\sigma$). Life constrained to rise with $1/T$ and fall with $\log_{10}\sigma$.
+Learning rate 0.05, leaf size 1, depth $\in\{2,3\}$ and trees $\in\{200,500\}$ chosen jointly by inner
+grouped 3-fold CV.
+
+\begin{whybox}[Why monotone, and why not XGBoost]
+Without the constraint, a flexible model can learn that life goes \emph{up} with temperature in some small
+region, just from noise. That is physically impossible and judges notice. The constraint costs nothing
+where physics is right and prevents nonsense at the edges of the data.
+The protocol planned XGBoost, but it needs a system library (OpenMP) not available on our machine.
+scikit-learn's version supports the same constraints; it lacks row subsampling, a difference recorded in
+the protocol before \Mfour{} was run.
+\end{whybox}
+
+\section{\Mfive: \Mone{} plus boosted residuals}
+
+\begin{equation}
+\text{prediction} = \Mone(x) + \text{booster}(x).
+\end{equation}
+\Mone{} makes a prediction; a shallow gradient-boosting model (depth 2, learning rate 0.05, row subsampling
+0.8, 100 or 300 trees by inner CV) learns what \Mone{} gets wrong and adds a correction.
+
+\begin{whybox}[Why out-of-fold residuals]
+The booster is trained on \Mone's errors. If those errors came from an \Mone{} that had already seen the
+same alloys, they would be too small (in-sample fit), and the booster would learn the wrong size of
+correction. So inside each training set, \Mone's errors are themselves computed out-of-fold (grouped
+5-fold): every residual comes from an \Mone{} that never saw that alloy.
+\end{whybox}
+
+\begin{whybox}[Why \Mfive{} was the protocol's ``best bet'']
+It keeps the physics backbone, so it behaves sensibly near the edges of the data, and the trees only fix
+what the backbone misses. If even this does not beat \Mone, that is itself a clear result: at this data
+size, linear physics already captures what composition tells you.
+\end{whybox}
+
+\section{M3 (random forest): cut}
+
+The protocol allowed cutting models when time ran short, in a fixed order (learning curve, error by
+generation, \Mtwo, M3), and never \Mzero, \Mone, \Mfive, grouped CV or the sanity checks. M3 was cut on
+30 November. \Mfour{} already represents ``flexible tree ML'', so little is lost.

@@ -1,0 +1,223 @@
+\chapter{Results}\label{ch:results}
+
+All numbers in this chapter are on the final development set (82 alloys, 204 tests, G001 excluded), from
+repeated grouped 5-fold CV (10 repeats, identical splits for every model), unless stated otherwise. Earlier
+runs (before the G044 correction and with G001) are in Chapter~\ref{ch:honesty}; the conclusions are the same.
+
+\section{The baseline: one master curve}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{fig02_lmp_master_curve}
+\caption{\Mzero's master curve with every development test. The points scatter around the curve because
+alloys differ; Re-free alloys (orange) sit mostly to the left (weaker), Re-rich alloys (green) to the right.
+That scatter is what composition should explain.}
+\end{figure}
+
+\section{Main scores}
+
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+Metric & \Mzero & \Mone & \Mtwo & \Mfour & \Mfive \\
+\midrule
+RMSE ($\log_{10}$ h) & 0.485 $\pm$ 0.015 & \textbf{0.292 $\pm$ 0.022} & 0.376 $\pm$ 0.020 & 0.308 $\pm$ 0.021 & 0.333 $\pm$ 0.025 \\
+Within \x2 & 55.6\% & \textbf{80.4\%} & 69.9\% & 76.1\% & 79.9\% \\
+Within \x3 & 76.2\% & \textbf{89.3\%} & 83.7\% & -- & 87.9\% \\
+MAE ($\log_{10}$ h) & 0.354 & \textbf{0.201} & 0.261 & 0.220 & 0.216 \\
+$R^2$ & 0.36 & \textbf{0.77} & 0.62 & 0.74 & 0.70 \\
+\bottomrule
+\end{tabular}
+\end{center}
+($\pm$ is the standard deviation over the 10 CV repeats.)
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig04_model_ladder}
+\caption{The model ladder on unseen alloys. \Mone{} has the lowest error and the highest hit rate.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig03_parity_cv}
+\caption{Predicted against measured log life for unseen alloys (each point is one test, prediction averaged
+over the 10 CV repeats). The grey band is ``within a factor of 2''. \Mzero{} (left) cannot tell alloys
+apart; \Mone{} (right) pulls most tests into the band.}
+\end{figure}
+
+\section{The two primary questions}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig05_contrasts}
+\caption{Differences in RMSE with 95\% bootstrap intervals over alloys. Blue: first model clearly better;
+red: clearly worse; grey: no detectable difference.}
+\end{figure}
+
+\begin{center}
+\small
+\begin{tabular}{llll}
+\toprule
+Contrast & Question & RMSE difference [95\% CI] & Verdict \\
+\midrule
+\Mone{} $-$ \Mzero & Does composition help? & $-0.194$ [$-0.275$, $-0.088$] & \textbf{better} \\
+\Mfive{} $-$ \Mone & Does ML add anything? & $+0.042$ [$+0.009$, $+0.084$] & \textbf{worse} \\
+\midrule
+\Mfour{} $-$ \Mone & Constrained ML vs physics & $+0.016$ [$-0.063$, $+0.107$] & no difference \\
+\Mtwo{} $-$ \Mone & Does the physics form matter? & $+0.084$ [$+0.039$, $+0.122$] & \Mtwo{} worse: yes \\
+\Mtwo{} $-$ \Mzero & Generic linear + composition & $-0.110$ [$-0.167$, $-0.031$] & better \\
+\Mfour{} $-$ \Mzero & & $-0.177$ [$-0.317$, $-0.019$] & better \\
+\Mfive{} $-$ \Mzero & & $-0.152$ [$-0.248$, $-0.028$] & better \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{keybox}[The answer]
+Outcome row 2: \textbf{composition matters; a physics-informed linear model is enough at this data size.}
+\begin{itemize}
+\item Adding composition to Larson--Miller cuts error on unseen alloys by 40\% and raises the within-\x2
+rate from 56\% to 80\%.
+\item The physics form matters: the same inputs in a generic linear model (\Mtwo) are clearly worse.
+\item Neither ML model beats \Mone. \Mfive's correction makes things significantly worse; \Mfour{} is
+indistinguishable from \Mone.
+\item Every model with composition beats \Mzero: composition carries real information whatever the model.
+\end{itemize}
+\end{keybox}
+
+\begin{saybox}
+``Knowing the composition helps a lot: error drops 40\%. But once composition is inside the physics, two
+different ML models add nothing; the boosted correction actually makes things worse.''
+\end{saybox}
+
+\section{Why does ML not help? (exploratory)}
+
+The booster in \Mfive{} mostly learns \emph{alloy-specific offsets}: ``this particular alloy is stronger
+than \Mone{} thinks''. Its biggest corrections were whole-alloy shifts, and its most-used features were the
+ones that single out a few unusual alloys (Ta, C, Hf, Cr), while temperature and stress got almost none.
+Offsets learned for training alloys do not carry over to new alloys, especially when many alloys have only
+one or two tests. With 82 alloys there is simply not enough variety for a flexible model to find general
+patterns that linear physics misses.
+
+\section{What \Mone{} learned: element effects}
+
+Full fit on all 82 development alloys: $C = 14.9$ (95\% CI 13.0--17.2), $\alpha = 0.01$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{fig06_m1_coefficients}
+\caption{\Mone's element effects ($\beta$, Larson--Miller shift per wt\%) with 95\% bootstrap intervals,
+against the signs predicted in advance.}
+\end{figure}
+
+\begin{center}
+\small
+\begin{tabular}{lrrll}
+\toprule
+Element & $\beta$ & 95\% CI & Interval & Expected \\
+\midrule
+Re & 165.9 & 75.0 to 234.1 & positive & + (largest) \\
+W & 115.5 & 54.6 to 170.2 & positive & + \\
+Ta & 74.1 & $-1.2$ to 146.8 & includes 0 (just) & + \\
+Al & 242.7 & $-109.2$ to 409.8 & includes 0 & + \\
+Mo & 100.3 & $-53.6$ to 197.8 & includes 0 & + (smaller than W) \\
+Ti & 34.1 & $-151.0$ to 176.2 & includes 0 & small \\
+Cr & $-52.0$ & $-122.6$ to 22.9 & includes 0 & small or $-$ \\
+Co & $-3.3$ & $-37.3$ to 16.8 & includes 0 & small or $-$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{keybox}[Physics check: passed]
+\begin{itemize}
+\item Both high-confidence predictions hold: Re and W have clearly positive effects, and Re is the larger
+per wt\%. At 1000\degC, one extra wt\% of Re multiplies predicted life by about $10^{166/1273} \approx 1.35$.
+\item Every major element's best estimate points the expected way; Ta's interval just touches zero.
+\item Al, Mo, Ti, Cr, Co cannot be pinned down with 82 alloys (intervals include zero). That is a data-size
+limit, not a contradiction.
+\end{itemize}
+\end{keybox}
+
+\textbf{Grouped-element check} (5 combined features): RMSE 0.291, within \x2 83.1\%, better than \Mzero{}
+($-0.194$ [$-0.265$, $-0.095$]). Re+W+Mo (117 [69, 160]), the extra Re term (68 [22, 115]) are clearly
+positive and Cr clearly negative ($-70$ [$-113$, $-33$]). The conclusion holds when correlated elements are
+combined.
+
+\section{What \Mfour{} learned: SHAP}\label{sec:shap-results}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{fig08_shap_ranking}
+\caption{Global SHAP ranking for \Mfour{} (mean absolute SHAP value, $\log_{10}$ h).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig09_shap_dependence}
+\caption{SHAP dependence: how temperature, stress and Re content move \Mfour's prediction. Each point is a
+test. The first two are forced to be monotone; Re's effect is learned freely.}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Agrees:} temperature (0.212) and stress (0.180) rank first, as expected.
+\item \textbf{Disagrees:} Mo (0.162) and Ta (0.133) rank above W (0.070) and Re (0.049, 8th). This
+contradicts \Mone{} and metallurgy. Likely reason: Re, W, Mo and Ta move together across alloy
+generations, so the trees credit whichever element splits the training alloys first (see the SHAP warning
+in Chapter~\ref{ch:interpret}). We report the disagreement as it is.
+\item \textbf{Re's effect does not level off:} mean SHAP of Re rises from $-0.04$ (Re-free) to $+0.13$
+(Re $>4.5$ wt\%), steepest above 4 wt\%. No sign of the brittle-phase penalty sometimes seen at very high
+refractory content.
+\end{itemize}
+
+\begin{warnbox}[How to talk about the SHAP disagreement]
+Do not hide it, and do not overclaim it. Say: ``The linear physics model attributes life to Re and W, as
+metallurgy predicts. The tree model spreads the credit over correlated elements, so its ranking is less
+trustworthy; SHAP explains the model, not the alloy.''
+\end{warnbox}
+
+\section{Where the models struggle (secondary analyses)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig10_error_by_group}
+\caption{RMSE by temperature third (left) and by alloy generation (right).}
+\end{figure}
+
+\textbf{By temperature.} The low-temperature third (760--950\degC) is hardest for every model (\Mone{} RMSE
+0.347). That is where composition matters most: \Mzero{} $\to$ \Mone{} cuts RMSE there by 0.27. Above
+1040\degC, \Mone{} gets 88\% within \x2.
+
+\textbf{By generation.} This is the main weakness.
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+& Re 0 (11 alloys) & Re $>0$ and $<4$ & Re $\geq 4$ \\
+\midrule
+\Mone{} RMSE (within \x2) & 0.609 (28\%) & \textbf{0.176 (92\%)} & 0.215 (85\%) \\
+\Mfour{} RMSE (within \x2) & \textbf{0.513 (43\%)} & 0.270 (81\%) & 0.214 (84\%) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Re-free alloys are few and unusual: their tungsten reaches 18.6 wt\%, twice the highest W in any Re-bearing
+alloy (9.35). Predicting them means extrapolating the W effect beyond where it was learned. This is the one
+place where the nonlinear \Mfour{} beats \Mone. For the common second-generation alloys, \Mone{} gets 92\%
+within \x2.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{fig11_learning_curve}
+\caption{Learning curve: train on $n$ random development alloys, test on the rest, 20 draws per size.
+Shaded band: $\pm$ one standard deviation over draws.}
+\end{figure}
+
+\textbf{Learning curve.} \Mone{} leads at every size. \Mfour{} starts worst and improves fastest: its gap to
+\Mone{} shrinks from 0.13 at 15 alloys to about 0.05 at 60--75. More data would likely narrow the gap
+further, but nothing here shows \Mfour{} overtaking \Mone. Above 60 training alloys only 7--22 alloys remain
+for testing, so the last points are noisy (spread 0.07--0.12).
+
+\section{Sanity checks}
+\begin{itemize}
+\item No life increase with temperature or stress for any test, for every model (0 of 204).
+\item No implausible predictions (below 3 min or above $10^6$ h).
+\item Shuffled-target control for \Mfour: $R^2 = -0.25$ (should be about 0 or below): no leakage.
+\item No alloy on both sides of any split (asserted in code).
+\end{itemize}

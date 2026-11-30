@@ -1,0 +1,143 @@
+\chapter{Creep physics and the Larson--Miller parameter}\label{ch:physics}
+
+This chapter explains the physics that our best model is built on. You need it to explain why \Mone{}
+looks the way it does, and why its coefficients mean something.
+
+\section{The three stages of creep}
+
+Plot the strain (fractional stretch) of a creep specimen against time and you see three stages:
+\begin{enumerate}
+\item \textbf{Primary creep:} fast at first, slowing down as the material work-hardens.
+\item \textbf{Secondary (steady-state) creep:} a long stretch at a roughly constant, slow rate. Hardening
+and recovery balance. Most of the life is spent here.
+\item \textbf{Tertiary creep:} the rate accelerates as damage (voids, necking, microstructure coarsening)
+builds up, ending in rupture at time $t_r$.
+\end{enumerate}
+We model only the end point, $t_r$. We do not model the strain curve.
+
+\section{Why temperature matters so much: thermal activation}
+
+Creep happens because atoms jump (diffuse) and dislocations climb over obstacles. These are
+\emph{thermally activated} processes: their rate follows the \textbf{Arrhenius law}
+\begin{equation}
+\text{rate} \propto \exp\!\left(-\frac{Q}{RT}\right),
+\end{equation}
+where $Q$ is an activation energy (J/mol), $R = 8.314$ J/(mol\,K) is the gas constant and $T$ is the
+absolute temperature in kelvin (K $=$ \degC{} $+ 273.15$). A small rise in $T$ gives a large rise in
+rate, so life drops steeply as temperature rises.
+
+\textbf{Stress} matters too: higher stress pushes dislocations harder, so creep is faster. Over moderate
+ranges, the steady creep rate rises roughly as a power of stress, $\dot\varepsilon \propto \sigma^n$, with
+$n$ typically between 4 and 10 for these alloys.
+
+\section{From Arrhenius to the Larson--Miller parameter}
+
+If rupture happens after a fixed amount of creep, then life is inversely proportional to the rate:
+\begin{equation}
+t_r \propto \exp\!\left(\frac{Q(\sigma)}{RT}\right)
+\quad\Longrightarrow\quad
+\log_{10} t_r = \frac{Q(\sigma)}{2.303\,R\,T} - C,
+\end{equation}
+where $C$ is a constant and $Q$ depends on stress. Multiply through by $T$:
+\begin{equation}
+\boxed{\;\mathrm{LMP} = T\,(C + \log_{10} t_r) = \frac{Q(\sigma)}{2.303\,R} = f(\sigma)\;}
+\end{equation}
+This is the \textbf{Larson--Miller parameter} (LMP), proposed in 1952 \cite{lm1952}. Its meaning: for a
+given material, LMP depends only on stress. Temperature and time trade off against each other: a test at
+higher temperature and shorter time can have the same LMP as one at lower temperature and longer time.
+
+\begin{keybox}[The master curve]
+For one material, plot stress against LMP for all its tests: they fall on a single smooth curve, the
+\textbf{master curve}. Given any stress, read off the LMP; given a temperature, solve for life. One curve
+replaces a whole table of tests. The classical value $C \approx 20$ is a rule of thumb; we fit $C$ from data
+instead (we get $C \approx 14$), which makes the baseline as strong as possible.
+\end{keybox}
+
+\section{Turning the master curve into a regression}\label{sec:lmp-regression}
+
+Write $s = \log_{10}\sigma$ (stress in MPa) and approximate the master curve by a quadratic in $s$:
+\begin{equation}
+T\,(C + \log_{10} t_r) = a_0 + a_1 s + a_2 s^2 .
+\end{equation}
+Divide by $T$ and subtract $C$:
+\begin{equation}\label{eq:m0}
+\log_{10} t_r = a_0\,\frac{1}{T} + a_1\,\frac{s}{T} + a_2\,\frac{s^2}{T} - C .
+\end{equation}
+The unknowns $a_0, a_1, a_2, C$ appear \emph{linearly}. So the Larson--Miller model is just a linear
+regression on three ``features'' $1/T$, $s/T$, $s^2/T$, with intercept $-C$. This is our model \Mzero.
+
+\section{Adding composition the physical way}\label{sec:composition-physics}
+
+Different alloys have different master curves: a stronger alloy carries the same stress at a higher LMP.
+The simplest physical idea is that each element \emph{shifts} the master curve by an amount proportional to
+how much of it there is. With $c_i$ the weight percent of element $i$:
+\begin{equation}
+T\,(C + \log_{10} t_r) = a_0 + a_1 s + a_2 s^2 + \sum_i \beta_i\, c_i .
+\end{equation}
+Divide by $T$ and subtract $C$ as before:
+\begin{equation}\label{eq:m1}
+\log_{10} t_r = \frac{a_0 + a_1 s + a_2 s^2}{T} + \sum_i \beta_i\,\frac{c_i}{T} - C .
+\end{equation}
+Still linear, now with extra features $c_i/T$. This is model \Mone.
+
+\textbf{What $\beta_i$ means.} Since LMP $= Q/(2.303R)$, $\beta_i$ is roughly how much one weight percent of
+element $i$ raises the effective activation energy for creep. Positive $\beta_i$ means the element makes the
+alloy last longer. Because the shift is divided by $T$, an element's effect on $\log_{10}$ life is
+$\beta_i/T$ per wt\%; at 1000\degC{} ($T = 1273$ K), $\beta = 100$ means life multiplied by
+$10^{100/1273} \approx 1.20$ per wt\%.
+
+\section{What each element does}\label{sec:elements}
+
+Before seeing any result we wrote down what metallurgy predicts for each element's $\beta$, and how sure we
+were. This table is our ``physics check'': if \Mone{} learns the opposite of well-established metallurgy,
+something is wrong.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l l X l}
+\toprule
+Element & Expected $\beta$ & Metallurgical reason & Confidence \\
+\midrule
+Re (rhenium) & positive, largest per wt\% & Slowest diffuser in Ni; slows dislocation climb & High \\
+W (tungsten) & positive & Slow diffuser; strengthens the $\gamma$ matrix & High \\
+Ta (tantalum) & positive & Strengthens $\gamma'$ & Medium \\
+Al (aluminium) & positive & Main $\gamma'$ former & Medium \\
+Mo (molybdenum) & positive, smaller than W & Similar role to W, weaker & Medium \\
+Ti (titanium) & small & Partly substitutes for Al in $\gamma'$ & Low \\
+Cr (chromium), Co (cobalt) & small or negative & Mainly oxidation resistance and phase stability & Low \\
+C, B, Hf, Y, Nb & not specified & Trace or minor additions; grain-boundary or oxidation roles & -- \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{warnbox}[Correlated elements]
+Re and W tend to change together across alloy generations, so a model can credit one for the other's effect.
+In our development data, Re and W are actually negatively correlated across alloys ($r = -0.45$): newer
+alloys add Re and cut W. We report this and use a ``grouped elements'' check (Re+W+Mo combined) to see if
+conclusions survive.
+\end{warnbox}
+
+\section{Why we predict $\log_{10}$ of life}\label{sec:why-log}
+
+\begin{itemize}
+\item \textbf{Physics:} life is exponential in $Q/RT$, so $\log t_r$ is linear in the physics features
+(Equation~\ref{eq:m0}).
+\item \textbf{Errors are multiplicative:} being off by 100 hours matters a lot for a 200-hour test and
+hardly at all for a 6000-hour test. In log space, an error of 0.301 always means ``off by a factor of 2''
+($10^{0.301} = 2$), whatever the life.
+\item \textbf{Scatter:} repeat creep tests scatter by a roughly constant factor, so log space gives errors
+of similar size everywhere.
+\end{itemize}
+
+\begin{keybox}[Reading log errors]
+An error of $e$ in $\log_{10}$ hours means the prediction is off by a factor $10^{e}$:
+\begin{center}
+\begin{tabular}{cccccc}
+\toprule
+$e$ & 0.1 & 0.2 & 0.301 & 0.477 & 1.0 \\
+factor & 1.26 & 1.58 & 2 & 3 & 10 \\
+\bottomrule
+\end{tabular}
+\end{center}
+So RMSE 0.29 means the typical miss is about a factor of 2.
+\end{keybox}

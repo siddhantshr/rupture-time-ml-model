@@ -1,0 +1,89 @@
+\chapter{The problem}\label{ch:problem}
+
+\section{Jet engines, turbine blades and why temperature matters}
+
+A jet engine (or a gas turbine in a power station) sucks in air, compresses it, burns fuel in it and lets the
+hot gas expand through a \emph{turbine}. The turbine is a set of wheels carrying blades; the hot gas pushes
+the blades and spins the wheel, which drives the compressor (and, in a power station, a generator).
+
+The hotter the gas entering the turbine, the more efficient the engine: more thrust or electricity per
+kilogram of fuel, and less CO$_2$. The limit is the blades. The first row of turbine blades sits in gas
+that can be hotter than the melting point of the metal (cooling air and ceramic coatings keep the metal
+itself at roughly 900--1100\degC). Each blade also spins at about ten thousand revolutions per minute, so
+it carries a large pulling (centrifugal) stress. Hot metal under constant stress slowly stretches. This is
+called \textbf{creep}, and creep is what limits blade life.
+
+\section{Superalloys and single crystals}
+
+\textbf{Superalloys} are alloys designed to stay strong close to their melting point \cite{reed2006}. The best ones for
+blades are \textbf{nickel-based}: mostly nickel, plus about ten other elements. Their strength comes from
+their microstructure:
+\begin{itemize}
+\item a nickel-rich matrix called \textbf{$\gamma$ (gamma)};
+\item filled with tiny cubes (about half a micrometre) of an ordered compound, Ni$_3$(Al,Ti,Ta), called
+\textbf{$\gamma'$ (gamma prime)}, which make up 60--70\% of the volume. Dislocations (the line defects whose
+motion makes metals deform) find it hard to cut through $\gamma'$, so the alloy resists creep.
+\end{itemize}
+
+\textbf{Single crystals.} An ordinary metal is made of many small crystals (grains). The boundaries between
+grains are weak at high temperature: atoms slide and diffuse along them. Since the 1980s, the hottest blades
+are cast as a \emph{single crystal}: one grain, no grain boundaries at all. This removes the weak links and
+also removes the need for grain-boundary-strengthening elements (carbon, boron, hafnium), which in turn lets
+the alloy be heat-treated at higher temperature. Our project uses \textbf{only single-crystal alloys};
+this rule matters later (Chapter~\ref{ch:honesty}, alloy G001).
+
+\textbf{Generations.} Single-crystal alloys are grouped into generations by their rhenium (Re) content:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Generation & Re content & Examples \\
+\midrule
+First & 0 wt\% & PWA 1480, CMSX-2, Ren\'e N4 \\
+Second & about 3 wt\% & CMSX-4, PWA 1484, Ren\'e N5 \\
+Third and later & 5--6 wt\% or more & CMSX-10, Ren\'e N6 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Rhenium is expensive and rare, but it dramatically slows diffusion, which slows creep. Each generation
+gained roughly 30\degC{} of temperature capability.
+
+\section{What is creep rupture life?}
+
+In a creep test, a specimen is held at a fixed temperature $T$ under a fixed stress $\sigma$ (force per
+area, in megapascals, MPa) and its length is recorded over time. It stretches slowly, then faster, and
+finally breaks. The time until it breaks is the \textbf{creep rupture life} $t_r$, in hours.
+
+Rupture life depends very strongly on the conditions: raise the temperature by 50\degC{} or the stress by
+30\%, and the life can drop by a factor of ten. That is why we work with $\log_{10} t_r$ instead of $t_r$
+(Section~\ref{sec:why-log}). In our data, lives range from 30 hours to 6910 hours (almost 10 months).
+
+\section{Why predict it?}
+
+\begin{itemize}
+\item \textbf{Tests are slow and expensive.} One test takes from days to many months, and a new alloy needs
+dozens of tests at different temperatures and stresses. Developing a new alloy generation has historically
+taken around a decade.
+\item \textbf{Alloy design is a huge search.} With about ten elements each varied over a range, there are
+far more candidate compositions than anyone can test. A model that predicts life from composition lets
+designers screen candidates on a computer and test only the promising ones.
+\end{itemize}
+
+So the useful question is: \emph{given a new alloy's composition and a test condition, how long will it
+last?} The word \emph{new} is the heart of this project. Predicting another test for an alloy already
+measured is easy; predicting an alloy nobody has measured is what designers need (Chapter~\ref{ch:validation}).
+
+\section{Our two research questions}
+
+\begin{keybox}[The two questions]
+\begin{enumerate}
+\item \textbf{Does composition help?} Can a model that knows the alloy's composition predict rupture life
+of unseen alloys better than the classical Larson--Miller curve, which ignores composition?
+(Contrast \Mone{} vs \Mzero.)
+\item \textbf{Does machine learning help beyond physics?} Once composition is in a physics-based model,
+does a flexible ML model add anything? (Contrast \Mfive{} vs \Mone.)
+\end{enumerate}
+\end{keybox}
+
+Both questions were fixed in advance, with rules for what counts as ``better'', and every possible
+combination of answers was given a headline before any result was seen (Section~\ref{sec:outcomes}).
+So whatever the data said, it would make an honest poster.

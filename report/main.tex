@@ -1,0 +1,118 @@
+% Creep rupture life of single-crystal Ni superalloys: full project report.
+% Compile with pdfLaTeX (Overleaf default). Upload the whole report/ folder.
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{float}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\pdfstringdefDisableCommands{\def\textbf#1{#1}\def\x{x}}
+
+\graphicspath{{figures/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+
+% Colours (match the figures)
+\definecolor{mblue}{HTML}{0072B2}
+\definecolor{mgreen}{HTML}{009E73}
+\definecolor{morange}{HTML}{D55E00}
+\definecolor{mgrey}{HTML}{666666}
+
+% Boxes
+\newtcolorbox{keybox}[1][Key idea]{colback=mblue!5,colframe=mblue,fonttitle=\bfseries,title=#1,breakable}
+\newtcolorbox{saybox}[1][Say this at the poster]{colback=mgreen!6,colframe=mgreen,fonttitle=\bfseries,title=#1,breakable}
+\newtcolorbox{warnbox}[1][Careful]{colback=morange!6,colframe=morange,fonttitle=\bfseries,title=#1,breakable}
+\newtcolorbox{whybox}[1][Why we did it this way]{colback=black!3,colframe=mgrey,fonttitle=\bfseries,title=#1,breakable}
+
+% Shorthands
+\newcommand{\logt}{\log_{10} t_r}
+\newcommand{\Mzero}{\textbf{M0}}
+\newcommand{\Mone}{\textbf{M1}}
+\newcommand{\Mtwo}{\textbf{M2}}
+\newcommand{\Mfour}{\textbf{M4}}
+\newcommand{\Mfive}{\textbf{M5}}
+\newcommand{\degC}{\ensuremath{^\circ}C}
+\newcommand{\degF}{\ensuremath{^\circ}F}
+\newcommand{\x}{\ensuremath{\times}}
+
+\title{\textbf{Predicting Creep Rupture Life of Single-Crystal Nickel Superalloys}\\[6pt]
+\large Physics-informed models, honest validation, and what machine learning can and cannot add\\[10pt]
+\normalsize Complete project report and presenter's guide}
+\author{[Author 1] \and [Author 2]\\[4pt] Guide: [Guide name]\\ [Institution]\\[4pt] Prepared for: [Conference name]}
+\date{30 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Nickel-based single-crystal superalloys are used for the hottest parts of jet engines and gas turbines.
+How long a blade survives under heat and stress before it breaks (its \emph{creep rupture life}) decides
+how hot an engine can run, and measuring it takes weeks to months per test. We ask two questions:
+does an alloy's chemical composition help predict rupture life on alloys a model has never seen, and does
+machine learning (ML) add anything beyond a physics-based model? Using 259 rupture tests on 103 alloys, we
+built a ladder of models, from the classical Larson--Miller curve (\Mzero) to a composition-aware
+Larson--Miller model (\Mone) and three ML models (\Mtwo, \Mfour, \Mfive), and judged them under a protocol
+fixed before any result was seen. Every score comes from alloys the model never saw (cross-validation
+grouped by alloy) and from a locked holdout of 21 alloys scored exactly once.
+Adding composition to Larson--Miller cut the error on unseen alloys by 40\% (RMSE 0.485 $\to$ 0.292
+$\log_{10}$\,h; 80\% of tests within a factor of 2, 92\% for second-generation alloys). Neither ML model
+beat it; the boosted correction was significantly worse. On the locked holdout \Mone{} was again best
+(RMSE 0.288, 78\% within \x2), confirming the cross-validation estimate. With ordinary random splits, as
+used in much of the literature, every model looks better (\Mone{} $R^2$ 0.77 $\to$ 0.88) and the ML models
+appear to win: the evaluation method, not the algorithm, changes the conclusion. Rhenium and tungsten are
+the elements with clearly positive effects, as metallurgy predicts. Re-free alloys remain poorly predicted.
+\end{abstract}
+
+\tableofcontents
+
+\input{chapters/00_how_to_read}
+\input{chapters/01_problem}
+\input{chapters/02_creep_physics}
+\input{chapters/03_data}
+\input{chapters/04_ml_basics}
+\input{chapters/05_validation}
+\input{chapters/06_models}
+\input{chapters/07_interpretation}
+\input{chapters/08_results}
+\input{chapters/09_splits_holdout}
+\input{chapters/10_honesty_limits}
+\input{chapters/11_presenting}
+
+\appendix
+\input{chapters/A_numbers}
+\input{chapters/B_reproduce}
+\input{chapters/C_glossary}
+
+\begin{thebibliography}{9}
+\bibitem{liu2020} Y. Liu, J. Wu, Z. Wang, X.-G. Lu, M. Avdeev, S. Shi, C. Wang, T. Yu.
+Predicting creep rupture life of Ni-based single crystal superalloys using divide-and-conquer approach based machine learning.
+\emph{Acta Materialia} 195 (2020) 454--467. doi:10.1016/j.actamat.2020.05.001.
+\bibitem{wu2021} Wu et al. A modified divide-and-conquer based machine learning method for predicting creep life of superalloys.
+arXiv:2111.12547 (2021).
+\bibitem{lm1952} F.~R. Larson, J. Miller. A time-temperature relationship for rupture and creep stresses.
+\emph{Transactions of the ASME} 74 (1952) 765--775.
+\bibitem{reed2006} R.~C. Reed. \emph{The Superalloys: Fundamentals and Applications}. Cambridge University Press, 2006.
+\bibitem{shapley} L.~S. Shapley. A value for n-person games. In \emph{Contributions to the Theory of Games II}, 1953.
+\bibitem{lundberg2017} S.~M. Lundberg, S.-I. Lee. A unified approach to interpreting model predictions. \emph{NeurIPS} 2017.
+\bibitem{lundberg2020} S.~M. Lundberg et al. From local explanations to global understanding with explainable AI for trees.
+\emph{Nature Machine Intelligence} 2 (2020) 56--67.
+\bibitem{meredig2018} B. Meredig et al. Can machine learning identify the next high-temperature superconductor?
+Examining extrapolation performance for materials discovery. \emph{Molecular Systems Design \& Engineering} 3 (2018) 819--825.
+\bibitem{duhl1980} D.~N. Duhl, A.~F. Giamei. Heat treated superalloy single crystal article and process. US Patent 4,209,348 (1980).
+\end{thebibliography}
+
+\end{document}

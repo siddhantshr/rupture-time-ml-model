@@ -1,0 +1,106 @@
+\chapter{Machine learning from zero}\label{ch:ml}
+
+This chapter explains every ML idea used in the project, assuming no background.
+
+\section{Supervised regression}
+
+We have examples: for each test, \textbf{inputs} (composition, temperature, stress) and an
+\textbf{output} we want to predict (log rupture life). A \textbf{model} is a formula with adjustable
+numbers (\textbf{parameters}) that maps inputs to a predicted output. \textbf{Training} (or fitting) means
+choosing the parameters so predictions are close to the true outputs on the examples. Because the output is
+a number, this is \textbf{regression} (predicting a category would be classification).
+
+Vocabulary: each input column is a \textbf{feature}; the output is the \textbf{target}, here
+$y = \log_{10} t_r$; one row (one test) is a \textbf{sample}.
+
+\section{The central danger: overfitting}
+
+A flexible enough model can match the training examples perfectly, including their noise, and still
+predict new cases badly. This is \textbf{overfitting}: memorising instead of learning. The opposite,
+\textbf{underfitting}, is a model too simple to capture the real pattern.
+
+\begin{keybox}[Training error is not the score]
+The only honest measure of a model is its error on data it did \emph{not} see during training. Everything in
+Chapter~\ref{ch:validation} is about making sure ``data it did not see'' really means that.
+\end{keybox}
+
+Small datasets make overfitting worse: with 82 alloys, a model with many free parameters can fit
+alloy-specific quirks. This is the \textbf{bias--variance trade-off}: simple models are biased (too rigid),
+flexible models have high variance (they change a lot with the training data). Good modelling finds the
+middle, and physics knowledge helps by giving a simple model the right shape.
+
+\section{Linear regression}
+
+The model is a weighted sum of features:
+\begin{equation}
+\hat y = b_0 + b_1 x_1 + b_2 x_2 + \dots + b_p x_p .
+\end{equation}
+\textbf{Ordinary least squares (OLS)} picks the weights $b$ that minimise the sum of squared errors
+$\sum_j (y_j - \hat y_j)^2$. There is an exact formula; no searching is needed. ``Linear'' means linear in
+the \emph{parameters}: the features themselves can be anything, like $1/T$ or $s^2/T$. That is how
+Larson--Miller (\Mzero) becomes a linear regression (Equation~\ref{eq:m0}).
+
+\section{Ridge regression (regularisation)}
+
+With many features and few samples, OLS weights can become huge and unstable, especially when features
+are correlated. \textbf{Ridge regression} adds a penalty for large weights:
+\begin{equation}
+\text{minimise}\quad \sum_j (y_j - \hat y_j)^2 \;+\; \alpha \sum_k b_k^2 .
+\end{equation}
+The number $\alpha \geq 0$ sets the penalty strength. $\alpha = 0$ is plain OLS; a large $\alpha$ shrinks
+weights toward zero. Shrinking trades a little bias for much less variance. $\alpha$ is a
+\textbf{hyperparameter}: a setting chosen \emph{before} fitting, not learned by the fit itself. We choose it
+by cross-validation (Section~\ref{sec:nested}) from $\{0.01, 0.1, 1, 10, 100\}$.
+
+\begin{whybox}[Why ridge only on composition in \Mone]
+In \Mone{} the penalty applies only to the composition weights $\beta_i$, not to the three physics terms.
+So the physics curve is always fitted freely, and a very large $\alpha$ turns \Mone{} back into exactly
+\Mzero. Ridge then answers: ``how much composition information can we trust at this data size?''
+\end{whybox}
+
+\section{Decision trees}
+
+A \textbf{decision tree} predicts by asking a sequence of yes/no questions about the features, for example
+``Is temperature above 1000\degC? If yes, is Re above 2.5 wt\%?'' Each path ends in a \textbf{leaf} that
+predicts the average target of the training samples that reached it. The \textbf{depth} is the number of
+questions on the longest path. Trees capture nonlinear effects and interactions (an effect of Re that
+depends on temperature) automatically, but a single deep tree overfits easily.
+
+\section{Gradient boosting}
+
+\textbf{Gradient boosting} builds many small trees one after another. Each new tree is fitted to the errors
+(residuals) the current ensemble still makes, and only a fraction of its prediction is added:
+\begin{equation}
+F_m(x) = F_{m-1}(x) + \eta\, h_m(x),
+\end{equation}
+where $h_m$ is the $m$-th tree and $\eta$ is the \textbf{learning rate} (we use 0.05). Small steps and
+shallow trees (depth 2 or 3) make the model learn gradually and generalise better. The main
+hyperparameters are depth and the number of trees (we try 200 and 500 for \Mfour).
+
+\section{Monotone constraints}
+
+Physics says rupture life must fall when temperature rises and when stress rises. A free ML model can learn
+small ``wiggles'' that violate this, just from noise. A \textbf{monotone constraint} forces the model's
+prediction to move only in the allowed direction for a chosen feature: the trees are only allowed splits
+consistent with it. In \Mfour{} we force life to \emph{increase} with $1/T$ (that is, decrease with $T$) and
+\emph{decrease} with $\log_{10}\sigma$. Composition is left free.
+
+\section{Measuring error: the metrics}
+
+Let $e_j = \hat y_j - y_j$ be the error of test $j$ in $\log_{10}$ hours, over $n$ tests.
+\begin{description}
+\item[RMSE] (root mean squared error) $=\sqrt{\tfrac1n\sum_j e_j^2}$. Our primary metric. Typical error size;
+large errors count extra. RMSE 0.30 $\approx$ off by a factor of 2.
+\item[Within \x2] = fraction of tests with $|e_j| \leq \log_{10}2 = 0.301$, i.e.\ predicted life between
+half and double the measured life. The headline for metallurgists: a factor-of-2 band is a common standard
+for creep predictions. Within \x3 is the same with $|e_j| \leq 0.477$.
+\item[MAE] (mean absolute error) $=\tfrac1n\sum_j |e_j|$. Like RMSE but less sensitive to big misses.
+\item[$R^2$] $= 1 - \sum_j e_j^2 / \sum_j (y_j - \bar y)^2$. Fraction of the variation in $y$ explained.
+1 is perfect, 0 is no better than predicting the average, negative is worse than the average.
+\end{description}
+
+\begin{warnbox}[Do not lead with $R^2$]
+$R^2$ depends on how spread out the data is. Our lives span only 30--6910 h (standard deviation 0.61
+decades) because experimenters choose conditions that finish in reasonable time. The same absolute error
+gives a lower $R^2$ on narrow data. Lead with RMSE and within \x2.
+\end{warnbox}

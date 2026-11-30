@@ -1,0 +1,104 @@
+\chapter{Honesty log, limitations and future work}\label{ch:honesty}
+
+\section{Timeline of decisions}
+
+Every step is a dated git commit, so anyone can check that rules came before results.
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+Date & Step \\
+\midrule
+20 Nov & Larson--Miller baseline (\Mzero) and grouped CV harness built on synthetic data. Data cleaned (descriptive checks only); holdout of 21 alloys locked. \\
+21 Nov & Protocol committed: models, grids, splits, metrics, primary questions, decision rule, expected signs, outcome table. \\
+20--25 Nov & \Mzero{} and \Mone{} run. \\
+25 Nov & G044 entry error found and corrected; \Mone{} reported before and after. \Mtwo{} added (code first), run. \\
+27 Nov & \Mfive{} added (code first), run. Outcome row recorded. \\
+29 Nov & Random vs grouped comparison (exploratory). G001 excluded; all models rerun; both versions reported. \\
+30 Nov & \Mfour{} added (code first), run. M3 cut. Secondary analyses (code first), run. Screening rule committed; holdout scored once; results frozen (git tag \texttt{results-final}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Correction 1: G044 hafnium (25 Nov)}
+
+\textbf{How it was found.} \Mone's error varied a lot between CV repeats. The variation came mostly from
+one Re-free alloy, G044, which \Mzero{} predicted well but \Mone{} missed by up to 2.3 log units. G044 listed
+Hf $= 5.6$ wt\%, while every other alloy had at most 2.0 (most $\leq 0.3$): \Mone{} was extrapolating its Hf
+coefficient far outside the data.
+
+\textbf{Evidence of an entry error} (the model error only prompted the check; it is not evidence):
+\begin{enumerate}
+\item The spreadsheet's own screened sheet gives Hf $= 0$ for exactly these 4 rows, the only rows where the
+two sheets disagree on Hf.
+\item G044's Al is 5.6 wt\%: the value was copied from the wrong column.
+\item The rest of its composition matches CMSX-2, which contains no hafnium.
+\item 5.6 wt\% Hf is implausible for a single-crystal alloy.
+\end{enumerate}
+
+\textbf{Effect.} \Mone{} vs \Mzero{} before: $-0.125$ [$-0.226$, $+0.009$] (``same'' by our rule, narrowly);
+after: $-0.131$ [$-0.236$, $-0.001$] (``better'', at the edge). Both are reported.
+
+\section{Correction 2: G001 excluded (29 Nov)}
+
+\textbf{How it was found.} After the G044 fix, the largest errors came from G001 (missed by up to 3.1 log
+units in one repeat).
+
+\textbf{Evidence it is not a single crystal} (no per-row source reference exists, so the original paper is
+unconfirmed):
+\begin{enumerate}
+\item Composition Ni--9Cr--10Co--12W--5Al--2Ti--2Hf--0.10C--0.015B matches MAR-M200 + Hf (PWA 1422), a
+\emph{directionally solidified} alloy with grain boundaries (only the usual $\sim$1 wt\% Nb is missing).
+Carbon, boron and 2 wt\% hafnium strengthen grain boundaries; single crystals leave them out. G001 was the
+only alloy with Hf above 0.5.
+\item Its heat treatment (1204\degC{} solution, 1080\degC/4\,h + 870\degC/32\,h ageing) matches PWA 1422's
+schedule in a 1980 patent \cite{duhl1980} (2200\degF/2\,h, 1975\degF/4\,h, 1600\degF/32\,h). 1204\degC{} is too
+low to solution-treat a single-crystal alloy.
+\end{enumerate}
+Excluded under the single-crystal rule, which predates every result.
+
+\textbf{Effect.} \Mone{} vs \Mzero: $-0.131$ [$-0.236$, $-0.001$] $\to$ $-0.194$ [$-0.275$, $-0.088$].
+\Mfive{} vs \Mone: $+0.029$ [$-0.010$, $+0.073$] (same) $\to$ $+0.042$ [$+0.009$, $+0.084$] (worse). Same
+outcome row before and after; \Mone's repeat-to-repeat spread halved ($\pm 0.048 \to \pm 0.022$).
+
+\begin{warnbox}[Why both corrections are legitimate, and their weak point]
+Both are applications of rules written before any result (fix entry errors; single crystals only), and both
+have evidence independent of the model's error. But both were \emph{noticed} because of model errors, which
+could bias which rows get checked. That is why we report results with and without each correction, and why
+the locked holdout (untouched by any of this) matters. Say this openly if asked.
+\end{warnbox}
+
+\section{Other deviations from the original plan}
+\begin{itemize}
+\item \Mfour{} uses scikit-learn instead of XGBoost (no OpenMP library), so no row subsampling.
+\item M3 (random forest) cut for time, as allowed by the protocol's cut order.
+\item The holdout was scored on 30 Nov instead of 1 Dec (author's decision; nothing changed after scoring).
+\item The expected-sign table was meant to be agreed with the guide before results; sign-off is still pending.
+\end{itemize}
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{Small data:} 82 development alloys, many with one or two tests. Intervals are wide, and
+several element effects cannot be resolved.
+\item \textbf{Re-free alloys are poorly predicted} (CV within \x2 only 28\%; holdout G037 off by \x3.3).
+\item \textbf{One compiled source:} the data comes from one compilation; orientation and runouts are assumed,
+and we could not check every row against its original paper.
+\item \textbf{Borderline history:} \Mone{} vs \Mzero{} was only narrowly significant before G001 was
+excluded, and is not significant on the 21-alloy holdout alone.
+\item \textbf{Linear composition effects:} \Mone{} assumes each element shifts the master curve
+proportionally; real effects can saturate or interact.
+\item \textbf{No heat-treatment or microstructure inputs.}
+\end{itemize}
+
+\section{Future work}
+\begin{itemize}
+\item Add heat-treatment and computed microstructure features ($\gamma'$ fraction, lattice misfit,
+diffusion coefficients) and test them under the same grouped protocol.
+\item More data, especially Re-free and high-Re alloys; the learning curve suggests flexible models would
+benefit most.
+\item Reproduce a published high-$R^2$ model under both kinds of split, to measure how much its reported
+accuracy depends on the split.
+\item Predict full creep curves or minimum creep rate, not only rupture life.
+\item Uncertainty for each prediction (e.g.\ quantile or Bayesian models), so designers know when a prediction
+is an extrapolation.
+\end{itemize}

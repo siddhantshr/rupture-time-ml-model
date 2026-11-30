@@ -1,0 +1,77 @@
+\chapter{Numbers cheat sheet}\label{app:numbers}
+
+Every number you may need at the poster, on one page. Source of truth: \texttt{RESULTS.md} in the repository
+(git tag \texttt{results-final}).
+
+\section*{Data}
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+Raw rows (macro sheet) & 267 \\
+After cleaning (20 Nov) & 263 tests, 104 alloys \\
+Final (G001 excluded) & 259 tests, 103 alloys \\
+Development set & 204 tests, 82 alloys \\
+Locked holdout & 55 tests, 21 alloys (none flagged by the screen) \\
+Temperature / stress / life & 760--1200\degC{} / 70--759 MPa / 30--6910 h \\
+SD of $\log_{10}$ life (development) & 0.61 \\
+Seed for every split & 20261121 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{Cross-validation (development, grouped by alloy, 10 \x{} 5-fold)}
+\begin{center}
+\small
+\begin{tabular}{lccccc}
+\toprule
+& \Mzero & \Mone & \Mtwo & \Mfour & \Mfive \\
+\midrule
+RMSE & 0.485 & \textbf{0.292} & 0.376 & 0.308 & 0.333 \\
+Within \x2 & 55.6\% & \textbf{80.4\%} & 69.9\% & 76.1\% & 79.9\% \\
+$R^2$ & 0.36 & \textbf{0.77} & 0.62 & 0.74 & 0.70 \\
+Random-split RMSE & 0.438 & 0.215 & 0.284 & 0.188 & 0.215 \\
+Random-split $R^2$ & 0.48 & 0.88 & 0.78 & 0.90 & 0.88 \\
+Holdout RMSE & 0.370 & \textbf{0.288} & 0.310 & 0.297 & 0.486 \\
+Holdout within \x2 & 58.2\% & \textbf{78.2\%} & 78.2\% & 74.5\% & 74.5\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{Contrasts (RMSE difference, 95\% bootstrap CI over alloys)}
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+\Mone{} $-$ \Mzero{} (primary) & $-0.194$ [$-0.275$, $-0.088$] & better \\
+\Mfive{} $-$ \Mone{} (primary) & $+0.042$ [$+0.009$, $+0.084$] & worse \\
+\Mfour{} $-$ \Mone & $+0.016$ [$-0.063$, $+0.107$] & no difference \\
+\Mtwo{} $-$ \Mone & $+0.084$ [$+0.039$, $+0.122$] & worse \\
+Holdout \Mone{} $-$ \Mzero & $-0.082$ [$-0.267$, $+0.091$] & not significant (21 alloys) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section*{Interpretation}
+\begin{itemize}
+\item \Mone: $C = 14.9$; Re $\beta = 166$ [75, 234]; W $\beta = 116$ [55, 170]; the only major elements
+clearly positive. +1 wt\% Re $\approx$ \x1.35 life at 1000\degC.
+\item \Mfour{} SHAP ranking: 1/T, stress, Mo, Ta, Cr, W, C, Re (8th).
+\item Known-alloy reference: RMSE 0.149, 94.6\% within \x2.
+\item By generation (\Mone, CV): Re 0: 28\% within \x2; Re 0--4: 92\%; Re $\geq 4$: 85\%.
+\item Shuffled-target control: $R^2 = -0.25$ (passes).
+\end{itemize}
+
+\section*{History (before corrections)}
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+Data version & \Mone{} RMSE & \Mone{} $-$ \Mzero \\
+\midrule
+Original & 0.347 & $-0.125$ [$-0.226$, $+0.009$] \\
+After G044 fix & 0.341 & $-0.131$ [$-0.236$, $-0.001$] \\
+After G001 exclusion (final) & 0.292 & $-0.194$ [$-0.275$, $-0.088$] \\
+\bottomrule
+\end{tabular}
+\end{center}
