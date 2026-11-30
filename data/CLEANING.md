@@ -76,3 +76,24 @@ correction are both reported in RESULTS.md.
   4. 5.6 wt% Hf is implausible for a single-crystal alloy; every other alloy here has ≤ 2.0.
 - **Effect on grouping:** none. The corrected G044 is still ≥ 1.4 wt% from every other alloy
   (merge tolerance 0.3), so the 104 groups and the locked holdout are unchanged.
+
+### 2026-11-29: G001 excluded (not a single crystal)
+
+- **Rows removed:** source_row 1, 27, 89, 106 (alloy G001, 4 tests, all in the development set).
+  The locked holdout is unchanged. Counts after: 259 tests, 103 alloys (Re 0: 14); development
+  set 204 tests, 82 alloys.
+- **Rule:** section 3, single-crystal alloys only. The rule predates every result; applying it
+  to G001 was prompted by its large errors in M1, M2 and M5 (RESULTS.md exploratory notes),
+  so results before and after are both reported.
+- **Evidence** (the spreadsheet has no per-row reference, so the original source is unconfirmed):
+  1. Composition Ni-9Cr-10Co-12W-5Al-2Ti-2Hf-0.10C-0.015B matches MAR-M200 + Hf (PWA 1422), a
+     directionally solidified alloy, except that the nominal ~1 Nb is missing here. C, B and 2 Hf
+     are grain-boundary strengtheners that single-crystal alloys leave out; G001 is the only
+     alloy with Hf above 0.5.
+  2. Heat treatment in the source sheet (1204 °C solution, 1080 °C/4 h + 870 °C/32 h) matches
+     the PWA 1422 schedule given in US patent 4,209,348 (2200 °F/2 h, 1975 °F/4 h, 1600 °F/32 h),
+     apart from the 4 h vs 2 h solution time. 1204 °C is too low to solution a single-crystal alloy.
+  3. Tests at round °F/ksi conditions (2000 °F/20 and 18 ksi, 1800 °F/36 ksi, 1600 °F/75 ksi), like
+     other rows that appear to come from US patents, where PWA 1422 is a usual comparison alloy.
+- **Holdout:** no holdout alloy was inspected for this. Whether the same screen applies to the
+  holdout must be decided, with an objective rule, before it is scored on 1 Dec.

@@ -15,6 +15,10 @@ Protocol: [docs/protocol.md](docs/protocol.md). Data and holdout: [data/CLEANING
 | M3 Random forest | Not run | | |
 | M4 Monotone gradient boosting | Not run | | |
 | M5 M1 + boosted residuals | Done 2026-11-27 (corrected data) | 0.371 ± 0.036 | 78.7% |
+| M0 without G001 | Done 2026-11-29 | 0.485 ± 0.015 | 55.6% |
+| M1 without G001 | Done 2026-11-29 | 0.292 ± 0.022 | 80.4% |
+| M2 without G001 | Done 2026-11-29 | 0.376 ± 0.020 | 69.9% |
+| M5 without G001 | Done 2026-11-29 | 0.333 ± 0.025 | 79.9% |
 
 Primary contrasts (95% bootstrap interval of the RMSE difference over alloys):
 
@@ -23,11 +27,17 @@ Primary contrasts (95% bootstrap interval of the RMSE difference over alloys):
 | M1 vs M0, original data | Does composition help? | −0.125 [−0.226, +0.009]: interval includes 0, so **not significant** by the protocol's rule (narrowly) |
 | M1 vs M0, after G044 correction | Does composition help? | −0.131 [−0.236, −0.001]: interval just excludes 0, so **better** by the protocol's rule, on the edge |
 | M5 vs M1 | Does ML add anything beyond physics? | +0.029 [−0.010, +0.073]: interval includes 0, so **same or worse**: ML adds nothing |
+| M1 vs M0, without G001 | Does composition help? | −0.194 [−0.275, −0.088]: **better**, with margin |
+| M5 vs M1, without G001 | Does ML add anything beyond physics? | +0.042 [+0.009, +0.084]: M5 is **worse** (interval excludes 0) |
 
 **Outcome-table row (protocol §9), corrected data:** M1 vs M0 "better" and M5 vs M1 "same or worse" →
 *"Composition matters; a physics-informed linear model is enough at this data size."* M1 vs M0 is
 better only at the edge (upper end −0.001); on the original data it was "same", which would put the
 project in the last row instead. Both facts belong on the poster.
+
+**Without G001 (excluded 2026-11-29 under the single-crystal rule):** same row, now clearly: M1 vs
+M0 is better with margin, and M5 is significantly worse than M1. Because the exclusion was
+prompted by G001's errors, both the with- and without-G001 results are reported.
 
 Secondary contrasts (pre-declared before each run, same method):
 
@@ -37,10 +47,16 @@ Secondary contrasts (pre-declared before each run, same method):
 | M2 vs M0 | Does a generic linear fit with composition beat physics alone? | −0.054 [−0.151, +0.065]: not significant |
 | M5 vs M0 | Does physics + ML beat physics alone? | −0.102 [−0.205, +0.021]: not significant |
 
+Exploratory, added 2026-11-29 after the results above: the same models scored with ordinary
+random splits look much better (M1 R² 0.68 → 0.88, within ×2 80% → 86%). See
+[Random vs grouped splits](#random-vs-grouped-splits-exploratory).
+
 Locked holdout (scored once, 1 Dec): not scored.
 
 Data note: one entry error (alloy G044, Hf 5.6 → 0 wt%) was found while diagnosing M1 and
-corrected on 2026-11-25; both runs are reported. Details in data/CLEANING.md.
+corrected on 2026-11-25; both runs are reported. Alloy G001 (very likely the directionally
+solidified MAR-M200 + Hf, not a single crystal) was excluded on 2026-11-29; both runs are
+reported. Details in data/CLEANING.md.
 
 ## Data
 
@@ -403,3 +419,113 @@ not enforced; no implausible predictions.
   alloy offsets learned in training do not carry over to new alloys.
 
 Reproduce: `uv run python scripts/run_m5.py` (seed 20261121, about 30 s).
+
+## Random vs grouped splits (exploratory)
+
+Run 2026-11-29 on the corrected development set, **after** the M0–M5 results above, so this is
+an exploratory extension: the protocol (section 8) pre-declares the random-vs-grouped comparison
+for M4 only. Nothing here changes a primary or secondary result. Script `scripts/run_split_compare.py`.
+
+Method: the usual repeated grouped 5-fold CV by alloy (same seed, so the grouped rows reproduce
+the numbers above exactly), and ordinary random 5-fold CV over tests (10 repeats), where other
+tests of the same alloy can be in training. Each model's inner tuning is unchanged.
+
+| Model | Split | RMSE (log₁₀ h) | Within ×2 | Within ×3 | R² |
+| --- | --- | --- | --- | --- | --- |
+| M0 Larson–Miller | grouped | 0.473 ± 0.008 | 57.2% | 75.6% | 0.40 |
+| | random | 0.437 ± 0.005 | 58.7% | 76.3% | 0.48 |
+| M1 composition LMP | grouped | 0.341 ± 0.048 | 80.0% | 88.0% | 0.68 |
+| | random | 0.215 ± 0.006 | 86.2% | 95.1% | 0.88 |
+| M2 plain ridge | grouped | 0.418 ± 0.064 | 68.6% | 82.9% | 0.52 |
+| | random | 0.308 ± 0.034 | 75.7% | 88.7% | 0.74 |
+| M5 M1 + boosted residuals | grouped | 0.371 ± 0.036 | 78.7% | 86.4% | 0.63 |
+| | random | 0.254 ± 0.035 | 87.3% | 93.9% | 0.82 |
+
+**Known-alloy reference.** Larson–Miller curve plus one LMP offset per alloy, scored by exact
+leave-one-out on the 170 tests from the 45 development alloys with ≥ 2 tests (predicting a new
+condition for an alloy already seen): RMSE 0.150, within ×2 93.5%, within ×3 100%, MAE 0.120,
+about R² 0.94 against the development-set spread (SD of log₁₀ life 0.609).
+
+**Reading:**
+
+- Random splits flatter every model that uses composition: RMSE falls by 0.11–0.13 log units
+  and R² rises by 0.20–0.23. M0, which cannot tell alloys apart, gains least (0.473 → 0.437).
+  The gain is the model recognising alloys it has already seen, not predicting new ones.
+- Predicting new conditions for a known alloy is easy (93.5% within ×2); predicting a new
+  alloy is the hard part. Published R² values around 0.92 on this dataset (Liu et al. 2020,
+  abstract; split method not yet checked in the full text) are in the range random splits give here.
+- The ranking can change with the split: under random splits M5 has the highest within-×2
+  (87.3% vs M1's 86.2%), while under grouped splits M1 beats it on every metric. A random
+  split would have suggested the ML correction helps.
+- R² is low here partly by design: lives span only 30–6910 h (SD 0.61 decades), so the same
+  error gives a lower R² than in a wide-range dataset. RMSE and within ×2 are the metrics to lead with.
+
+Reproduce: `uv run python scripts/run_split_compare.py` (seed 20261121, about 1 min).
+
+The table above is on the data **with** G001. The same comparison without G001 is in the next section.
+
+## After excluding G001
+
+Run 2026-11-29. Four rows of G001 removed under the single-crystal rule (evidence in
+data/CLEANING.md); development set now 204 tests, 82 alloys. Same code, seed and holdout. Fold
+assignments differ from the earlier runs because the alloy list changed, so compare
+models within this section, not row by row with earlier sections. Outputs from before the
+exclusion are kept locally in `results/before_G001_exclusion/`.
+
+**Grouped CV, 10 repeats** (mean ± sd across repeats)
+
+| Metric | M0 | M1 | M2 | M5 |
+| --- | --- | --- | --- | --- |
+| RMSE (log₁₀ h) | 0.485 ± 0.015 | 0.292 ± 0.022 | 0.376 ± 0.020 | 0.333 ± 0.025 |
+| Within ×2 | 55.6% | 80.4% | 69.9% | 79.9% |
+| MAE (log₁₀ h) | 0.354 | 0.201 | 0.261 | 0.216 |
+| R² | 0.36 | 0.77 | 0.62 | 0.70 |
+
+**Contrasts** (2,000 alloy-bootstrap draws)
+
+| Contrast | Result | Reading |
+| --- | --- | --- |
+| M1 vs M0 (primary) | −0.194 [−0.275, −0.088] | better, with margin |
+| M5 vs M1 (primary) | +0.042 [+0.009, +0.084] | worse |
+| M2 vs M1 | +0.084 [+0.039, +0.122] | physics form beats generic linear |
+| M2 vs M0 | −0.110 [−0.167, −0.031] | now better (was not significant) |
+| M5 vs M0 | −0.152 [−0.248, −0.028] | now better (was not significant) |
+| M1 grouped-element check vs M0 | −0.194 [−0.265, −0.095] | better (RMSE 0.291, within ×2 83.1%) |
+
+Outcome row unchanged: *composition matters; a physics-informed linear model is enough.* M1's
+repeat-to-repeat spread halves (± 0.048 → ± 0.022), confirming G001 drove most of it.
+
+**M1 full fit:** α = 0.01, C = 14.91 (13.04 to 17.24).
+
+| Element | β (LMP per wt%) | 95% CI | CI sign | Expected |
+| --- | --- | --- | --- | --- |
+| Re | 165.9 | 75.0 to 234.1 | positive | + (largest) |
+| W | 115.5 | 54.6 to 170.2 | positive | + |
+| Ta | 74.1 | −1.2 to 146.8 | includes 0 (just) | + |
+| Al | 242.7 | −109.2 to 409.8 | includes 0 | + |
+| Mo | 100.3 | −53.6 to 197.8 | includes 0 | + (< W) |
+| Ti | 34.1 | −151.0 to 176.2 | includes 0 | small |
+| Cr | −52.0 | −122.6 to 22.9 | includes 0 | small or − |
+| Co | −3.3 | −37.3 to 16.8 | includes 0 | small or − |
+| C, B | −5772, −6775 | both negative | negative | not specified |
+| Y, Nb, Hf | −3366, 211, −184 | all include 0 | — | not specified |
+
+Re and W remain the only major elements with intervals clear of zero, Re the larger; every
+major-element point estimate points the expected way. Ta's interval now just touches 0.
+Sanity checks pass for M0, M1, M2 and M5 (0 of 204 tests with life rising in T or σ; no
+implausible predictions). M5 trees: 100 ×38, 300 ×12.
+
+**Random vs grouped splits without G001** (exploratory, as above)
+
+| Model | Grouped: RMSE / ×2 / R² | Random: RMSE / ×2 / R² |
+| --- | --- | --- |
+| M0 | 0.485 / 55.6% / 0.36 | 0.438 / 58.3% / 0.48 |
+| M1 | 0.292 / 80.4% / 0.77 | 0.215 / 87.0% / 0.88 |
+| M2 | 0.376 / 69.9% / 0.62 | 0.284 / 77.6% / 0.78 |
+| M5 | 0.333 / 79.9% / 0.70 | 0.215 / 88.3% / 0.88 |
+
+Known-alloy reference: RMSE 0.149, within ×2 94.6% (166 tests, 44 alloys). Under random
+splits M5 ties M1 on RMSE and beats it on within ×2, while under grouped splits M5 is
+significantly worse: the random split would have reversed the main ML conclusion.
+
+Reproduce: `uv run python scripts/run_m0.py` (and m1, m2, m5, split_compare).
