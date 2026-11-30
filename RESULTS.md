@@ -601,3 +601,54 @@ predictions.
 
 Reproduce: `uv run python scripts/run_m4.py` (seed 20261121, about 70 s; the script pins OpenMP to
 one thread, which is ~17× faster on data this small and does not change results).
+
+## Secondary analyses (protocol section 8)
+
+Run 2026-11-30 on the development set without G001 (204 tests, 82 alloys), same 10 × 5 grouped
+splits as the M4 section. Pre-declared in the protocol; script committed before running
+(`7da1ffa`). Mean ± sd over CV repeats.
+
+**Error by temperature third** (RMSE, log₁₀ h; within ×2 in brackets)
+
+| Model | 760–950 °C (72 tests) | 951–1040 °C (77) | 1041–1200 °C (55) |
+| --- | --- | --- | --- |
+| M0 | 0.618 (53%) | 0.368 (71%) | 0.427 (38%) |
+| M1 | 0.347 (78%) | 0.296 (77%) | **0.190 (88%)** |
+| M2 | 0.488 (59%) | 0.310 (75%) | 0.277 (78%) |
+| M4 | 0.376 (69%) | **0.292 (78%)** | 0.214 (83%) |
+| M5 | 0.401 (79%) | 0.338 (76%) | 0.203 (88%) |
+
+The low-temperature third is hardest for every model; M1 is best or within 0.01 of best in every
+third. At 760–950 °C composition matters most (M0 → M1 cuts RMSE by 0.27).
+
+**Error by alloy generation** (RMSE; within ×2 in brackets)
+
+| Model | Re 0 (11 alloys, 30 tests) | Re > 0 and < 4 (120 tests) | Re ≥ 4 (54 tests) |
+| --- | --- | --- | --- |
+| M0 | 0.863 (31%) | 0.271 (70%) | 0.559 (38%) |
+| M1 | 0.609 (28%) | **0.176 (92%)** | 0.215 (85%) |
+| M2 | 0.724 (33%) | 0.252 (80%) | 0.314 (68%) |
+| M4 | **0.513 (43%)** | 0.270 (81%) | **0.214 (84%)** |
+| M5 | 0.728 (29%) | 0.184 (91%) | 0.221 (83%) |
+
+**Re-free alloys are the main weakness:** every model misses them badly (M1 within ×2 only 28%).
+They are few (11 development alloys) and varied (first-generation single crystals with very different
+Ta, Ti, W and Mo levels), so the composition effects learned mostly from Re-bearing alloys carry
+over poorly. M4 does best on them (0.51), the one place where the nonlinear model helps; on
+Re-bearing alloys M1 is as good or better. For second-generation alloys (~3% Re, the bulk of the
+data) M1 is within ×2 for 92% of tests.
+
+**Learning curve** (train on n random development alloys, test on the rest; 20 draws; RMSE)
+
+| Training alloys | 5 | 15 | 30 | 45 | 60 | 75 |
+| --- | --- | --- | --- | --- | --- | --- |
+| M0 | 0.59 | 0.51 | 0.49 | 0.46 | 0.44 | 0.34 |
+| M1 | 0.54 | 0.34 | 0.31 | 0.30 | 0.27 | 0.21 |
+| M4 | 0.67 | 0.47 | 0.39 | 0.36 | 0.31 | 0.28 |
+
+M1 leads at every size. M4 starts worst and improves fastest: the M4 − M1 gap shrinks from 0.13 at
+15 alloys to about 0.04–0.07 at 60–75, so more data would likely narrow it further; nothing here
+shows M4 overtaking M1. Above 60 training alloys the test set is only 7–22 alloys and the spread
+between draws is 0.07–0.12, so the last points are noisy.
+
+Reproduce: `uv run python scripts/run_secondary.py` (seed 20261121, about 2 min).
