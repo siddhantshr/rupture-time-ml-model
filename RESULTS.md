@@ -632,9 +632,9 @@ third. At 760–950 °C composition matters most (M0 → M1 cuts RMSE by 0.27).
 | M5 | 0.728 (29%) | 0.184 (91%) | 0.221 (83%) |
 
 **Re-free alloys are the main weakness:** every model misses them badly (M1 within ×2 only 28%).
-They are few (11 development alloys) and varied (first-generation single crystals with very different
-Ta, Ti, W and Mo levels), so the composition effects learned mostly from Re-bearing alloys carry
-over poorly. M4 does best on them (0.51), the one place where the nonlinear model helps; on
+They are few (11 development alloys) and varied (Ta 3.4–12, Ti 0–3.5, W 4–18.6 wt%); their W reaches
+twice the highest W in any Re-bearing alloy (9.35), so predicting them means extrapolating the W
+effect learned mostly from Re-bearing alloys. M4 does best on them (0.51), the one place where the nonlinear model helps; on
 Re-bearing alloys M1 is as good or better. For second-generation alloys (~3% Re, the bulk of the
 data) M1 is within ×2 for 92% of tests.
 
