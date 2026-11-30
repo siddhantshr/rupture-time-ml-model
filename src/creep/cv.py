@@ -51,3 +51,21 @@ def repeated_grouped_oof(
                 on_fit(r, fitted)
     assert not np.isnan(oof).any(), "some tests got no out-of-fold prediction"
     return oof
+
+
+def repeated_random_oof(
+    model, df: pd.DataFrame, y: np.ndarray, n_splits: int = 5, n_repeats: int = 10, seed: int = SEED
+) -> np.ndarray:
+    """Ordinary (ungrouped) repeated K-fold over tests; shape (n_repeats, n_tests).
+
+    Only for the random-vs-grouped comparison (section 8): an alloy's other tests can be in
+    training, so scores measure known alloys at new conditions, not new alloys.
+    """
+    rng = np.random.default_rng(seed)
+    oof = np.full((n_repeats, len(df)), np.nan)
+    for r in range(n_repeats):
+        for test in np.array_split(rng.permutation(len(df)), n_splits):
+            train = np.setdiff1d(np.arange(len(df)), test)
+            oof[r, test] = clone(model).fit(df.iloc[train], y[train]).predict(df.iloc[test])
+    assert not np.isnan(oof).any(), "some tests got no out-of-fold prediction"
+    return oof

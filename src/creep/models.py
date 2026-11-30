@@ -4,7 +4,7 @@ and builds its own features, so CV and checks treat all models the same way."""
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, RegressorMixin, clone
-from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.ensemble import GradientBoostingRegressor, HistGradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
 
 from . import SEED
@@ -13,6 +13,8 @@ from .features import (
     ELEMENTS,
     GROUP_COL,
     composition_features,
+    kelvin,
+    log_stress,
     physics_features,
     plain_features,
     single_elements,
@@ -259,3 +261,69 @@ class M5ResidualBoost(RegressorMixin, BaseEstimator):
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         return self.m1_.predict(X) + self.correction(X)
+
+
+class M4MonotoneBoost(RegressorMixin, BaseEstimator):
+    """M4: gradient boosting on the plain features, monotone in temperature and stress.
+
+    Features: composition (one column per element, or the grouped sums for the
+    robustness check), then 1/T and log10 stress. Predicted log10 life is constrained to
+    rise with 1/T (fall with T) and fall with log10 stress; composition is unconstrained.
+
+    scikit-learn HistGradientBoostingRegressor (learning rate 0.05, leaf size 1, no early
+    stopping, fixed seed). Depth and tree count are chosen from `depths` x `n_trees` by
+    grouped `inner_splits`-fold CV over the training alloys; one fit per depth with the
+    largest tree count is scored at every count via staged predictions.
+    """
+
+    def __init__(self, depths=(2, 3), n_trees=(200, 500), learning_rate=0.05,
+                 composition=None, inner_splits=3, seed=SEED):
+        self.depths = depths
+        self.n_trees = n_trees
+        self.learning_rate = learning_rate
+        self.composition = composition
+        self.inner_splits = inner_splits
+        self.seed = seed
+
+    def features(self, X: pd.DataFrame) -> np.ndarray:
+        comp = np.column_stack([X[elems].to_numpy(float).sum(axis=1)
+                                for elems in self.composition_.values()])
+        return np.column_stack([comp, 1.0 / kelvin(X), log_stress(X)])
+
+    @property
+    def feature_names_(self) -> list[str]:
+        return [*self.composition_, "1/T", "log10 stress"]
+
+    def _booster(self, depth: int, trees: int) -> HistGradientBoostingRegressor:
+        cst = [0] * len(self.composition_) + [1, -1]
+        return HistGradientBoostingRegressor(
+            max_depth=depth, max_iter=trees, learning_rate=self.learning_rate,
+            max_leaf_nodes=None, min_samples_leaf=1, l2_regularization=0.0,
+            monotonic_cst=cst, early_stopping=False, random_state=self.seed,
+        )
+
+    def fit(self, X: pd.DataFrame, y: np.ndarray):
+        self.composition_ = self.composition or single_elements(X)
+        Z = self.features(X)
+        grid = [(d, t) for d in self.depths for t in sorted(self.n_trees)]
+        self.inner_rmse_ = {}
+        if len(grid) == 1:
+            self.depth_, self.n_trees_ = grid[0]
+        else:
+            groups = X[GROUP_COL].to_numpy()
+            sse = dict.fromkeys(grid, 0.0)
+            rng = np.random.default_rng(self.seed)
+            top = max(self.n_trees)
+            for tr, te in grouped_kfold(groups, self.inner_splits, rng):
+                for d in self.depths:
+                    b = self._booster(d, top).fit(Z[tr], y[tr])
+                    for k, pred in enumerate(b.staged_predict(Z[te]), start=1):
+                        if (d, k) in sse:
+                            sse[(d, k)] += float(np.sum((pred - y[te]) ** 2))
+            self.inner_rmse_ = {g: float(np.sqrt(v / len(y))) for g, v in sse.items()}
+            self.depth_, self.n_trees_ = min(grid, key=lambda g: self.inner_rmse_[g])
+        self.booster_ = self._booster(self.depth_, self.n_trees_).fit(Z, y)
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        return self.booster_.predict(self.features(X))

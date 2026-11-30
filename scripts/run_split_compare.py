@@ -20,28 +20,15 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.base import clone
 
 from creep import SEED
-from creep.cv import repeated_grouped_oof
+from creep.cv import repeated_grouped_oof, repeated_random_oof
 from creep.data import load_development
 from creep.features import GROUP_COL, kelvin, log_stress, target
 from creep.metrics import FACTOR_2, summarize
 from creep.models import M0LarsonMiller, M1CompositionLMP, M2PlainRidge, M5ResidualBoost
 
 FACTOR_3 = np.log10(3.0)
-
-
-def repeated_random_oof(model, df: pd.DataFrame, y: np.ndarray, n_splits: int, n_repeats: int, seed: int) -> np.ndarray:
-    """Ordinary (ungrouped) repeated K-fold over tests; shape (n_repeats, n_tests)."""
-    rng = np.random.default_rng(seed)
-    oof = np.full((n_repeats, len(df)), np.nan)
-    for r in range(n_repeats):
-        for test in np.array_split(rng.permutation(len(df)), n_splits):
-            train = np.setdiff1d(np.arange(len(df)), test)
-            oof[r, test] = clone(model).fit(df.iloc[train], y[train]).predict(df.iloc[test])
-    assert not np.isnan(oof).any()
-    return oof
 
 
 def known_alloy_loo(df: pd.DataFrame, y: np.ndarray) -> dict:
