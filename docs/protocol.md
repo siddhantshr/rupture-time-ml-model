@@ -142,6 +142,8 @@ The holdout sits outside every loop, and tuning happens inside each outer traini
 5. **Contrast confidence.** For M1 vs M0 and M5 vs M1, resample alloys with replacement 2,000 times to get a 95% interval for the RMSE difference. If the interval excludes zero, the improvement is real for this data.
 6. **Final exam, 1 Dec, once.** Refit each model on all development alloys and score the locked holdout. Report it beside the CV results, whatever it says.
 
+*Clarification (added 30 Nov 2026, before the holdout is scored, with no holdout composition or life inspected): (a) Single-crystal screen. A holdout alloy is flagged as probably not a single crystal if Hf ≥ 0.75 wt% or C ≥ 0.12 wt% (grain-boundary strengtheners used in directionally solidified and conventionally cast alloys; the rule follows from G001's exclusion and flags none of the 82 development alloys). Holdout scores are reported for all 21 alloys and again without flagged alloys; the all-alloy score is the headline unless an alloy is flagged, in which case both are given equal weight. (b) Timing. The holdout is scored on 30 Nov instead of 1 Dec, by the author's decision, after M3 was cut and the secondary analyses were recorded; nothing is changed after scoring. (c) What is scored: M0, M1, M2, M4 and M5, each refit on all development alloys with the same inner tuning; metrics as in section 6; RMSE differences M1 − M0, M5 − M1 and M4 − M1 with 95% intervals from 2,000 bootstrap draws over holdout alloys; error by Re generation. The script refuses to run a second time.*
+
 **Metrics**
 
 | Metric | Meaning | Role |
