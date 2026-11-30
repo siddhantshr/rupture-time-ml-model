@@ -53,7 +53,8 @@ Exploratory, added 2026-11-29 after the results above: the same models scored wi
 random splits look much better (M1 R² 0.68 → 0.88, within ×2 80% → 86%). See
 [Random vs grouped splits](#random-vs-grouped-splits-exploratory).
 
-Locked holdout (scored once, 1 Dec): not scored.
+Locked holdout: **scored once on 2026-11-30** (M1 RMSE 0.288, within ×2 78.2%, best of all models); see
+[Locked holdout](#locked-holdout-scored-once).
 
 Data note: one entry error (alloy G044, Hf 5.6 → 0 wt%) was found while diagnosing M1 and
 corrected on 2026-11-25; both runs are reported. Alloy G001 (very likely the directionally
@@ -652,3 +653,58 @@ shows M4 overtaking M1. Above 60 training alloys the test set is only 7–22 all
 between draws is 0.07–0.12, so the last points are noisy.
 
 Reproduce: `uv run python scripts/run_secondary.py` (seed 20261121, about 2 min).
+
+## Locked holdout (scored once)
+
+Scored 2026-11-30 (a day early, by the author's decision; protocol clarification of 30 Nov), with
+script `scripts/score_holdout.py` committed beforehand (`be34d52`). Each model refit on all 82
+development alloys (G001 excluded) with its usual inner tuning, then scored once on the 21 holdout
+alloys (55 tests). Single-crystal screen (Hf ≥ 0.75 or C ≥ 0.12 wt%): **no alloy flagged**, so
+all 21 are scored and there is no "screened" variant.
+
+| Metric | M0 | M1 | M2 | M4 | M5 |
+| --- | --- | --- | --- | --- | --- |
+| RMSE (log₁₀ h) | 0.370 | **0.288** | 0.310 | 0.297 | 0.486 |
+| Within ×2 | 58.2% | **78.2%** | **78.2%** | 74.5% | 74.5% |
+| Within ×3 | 80.0% | **89.1%** | 85.5% | 83.6% | 83.6% |
+| MAE (log₁₀ h) | 0.300 | **0.218** | 0.231 | 0.221 | 0.292 |
+| R² | 0.46 | **0.67** | 0.62 | 0.66 | 0.07 |
+
+**Contrasts on the holdout** (95% interval from 2,000 bootstrap draws over the 21 holdout alloys)
+
+| Contrast | Result | Reading |
+| --- | --- | --- |
+| M1 − M0 | −0.082 [−0.267, +0.091] | not significant (interval includes 0) |
+| M5 − M1 | +0.198 [−0.037, +0.376] | not significant; point estimate much worse |
+| M4 − M1 | +0.008 [−0.060, +0.127] | not significant |
+
+**By generation** (RMSE; within ×2)
+
+| Generation | Alloys / tests | M0 | M1 | M4 | M5 |
+| --- | --- | --- | --- | --- | --- |
+| Re 0 | 3 / 11 | 0.302; 55% | 0.505; 36% | 0.405; 55% | 1.020; 27% |
+| Re > 0 and < 4 | 14 / 30 | 0.323; 63% | 0.213; 87% | 0.287; 80% | 0.198; 83% |
+| Re ≥ 4 | 4 / 14 | 0.493; 50% | 0.172; 93% | 0.202; 79% | 0.167; 93% |
+
+Sanity checks pass for all five models on the holdout (no life rising with T or σ; no implausible
+predictions).
+
+**Reading:**
+
+- **M1 holds up on alloys never used for anything.** Holdout RMSE 0.288 vs grouped CV 0.292,
+  within ×2 78% vs 80%: the cross-validation estimate was honest. M1 is the best model on every metric.
+- **The ranking is the same as in CV:** M1 best, the ML models no better. With only 21 alloys
+  the intervals are wide and none of the contrasts is significant on the holdout alone; the CV
+  contrasts (82 alloys, 10 repeats) remain the primary evidence.
+- **M0 does better on this holdout than in CV** (0.370 vs 0.485), so the M1 − M0 gap is smaller
+  here. Most holdout alloys are mid-range ~3% Re alloys, close to M0's average alloy.
+- **Re-free alloys are again the weak spot.** Same pattern as the CV secondary analysis.
+
+**Exploratory (after scoring):** one Re-free alloy, **G037** (8 tests, 15% of the holdout; Ti 3.7,
+Cr 10.6, Al 4.15, Ta 4.4, Hf 0.2: a legitimate single crystal, not flagged and not removed), drives
+most of the error. M1 under-predicts its life by 0.52 log units on average (×3.3), M5 by 1.16 (×14);
+M0 is nearly right (+0.05). Its Ti (3.7) is near the top of the development range, where the
+booster's alloy-specific corrections extrapolate badly. Without G037 (for interpretation only):
+M0 0.385, M1 0.205, M4 0.257, M5 0.185. The headline stays the all-alloy result.
+
+Reproduce: the script refuses to run twice; predictions are in `results/holdout_predictions.csv`.
