@@ -12,7 +12,7 @@ Protocol: [docs/protocol.md](docs/protocol.md). Data and holdout: [data/CLEANING
 | M1 Composition-shifted LMP (original data) | Done 2026-11-25 | 0.347 ± 0.041 | 78.2% |
 | M1 after G044 Hf correction | Done 2026-11-25 | 0.341 ± 0.048 | 80.0% |
 | M2 Ridge, plain features | Done 2026-11-25 (corrected data) | 0.418 ± 0.064 | 68.6% |
-| M3 Random forest | Not run | | |
+| M3 Random forest | Cut 2026-11-30 (protocol §10 cut order: time) | | |
 | M4 Monotone gradient boosting | Done 2026-11-30 (without G001) | 0.308 ± 0.021 | 76.1% |
 | M5 M1 + boosted residuals | Done 2026-11-27 (corrected data) | 0.371 ± 0.036 | 78.7% |
 | M0 without G001 | Done 2026-11-29 | 0.485 ± 0.015 | 55.6% |
