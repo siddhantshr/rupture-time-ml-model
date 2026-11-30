@@ -13,7 +13,7 @@ Protocol: [docs/protocol.md](docs/protocol.md). Data and holdout: [data/CLEANING
 | M1 after G044 Hf correction | Done 2026-11-25 | 0.341 ± 0.048 | 80.0% |
 | M2 Ridge, plain features | Done 2026-11-25 (corrected data) | 0.418 ± 0.064 | 68.6% |
 | M3 Random forest | Not run | | |
-| M4 Monotone gradient boosting | Not run | | |
+| M4 Monotone gradient boosting | Done 2026-11-30 (without G001) | 0.308 ± 0.021 | 76.1% |
 | M5 M1 + boosted residuals | Done 2026-11-27 (corrected data) | 0.371 ± 0.036 | 78.7% |
 | M0 without G001 | Done 2026-11-29 | 0.485 ± 0.015 | 55.6% |
 | M1 without G001 | Done 2026-11-29 | 0.292 ± 0.022 | 80.4% |
@@ -46,6 +46,8 @@ Secondary contrasts (pre-declared before each run, same method):
 | M2 vs M1 | Does the physics form beat a generic linear fit? | +0.077 [+0.043, +0.118]: M2 is **worse**, so yes |
 | M2 vs M0 | Does a generic linear fit with composition beat physics alone? | −0.054 [−0.151, +0.065]: not significant |
 | M5 vs M0 | Does physics + ML beat physics alone? | −0.102 [−0.205, +0.021]: not significant |
+| M4 vs M1, without G001 | Does physically constrained ML beat composition-aware physics? | +0.016 [−0.063, +0.107]: not significant |
+| M4 vs M0, without G001 | Does constrained ML with composition beat physics alone? | −0.177 [−0.317, −0.019]: **better** |
 
 Exploratory, added 2026-11-29 after the results above: the same models scored with ordinary
 random splits look much better (M1 R² 0.68 → 0.88, within ×2 80% → 86%). See
@@ -529,3 +531,73 @@ splits M5 ties M1 on RMSE and beats it on within ×2, while under grouped splits
 significantly worse: the random split would have reversed the main ML conclusion.
 
 Reproduce: `uv run python scripts/run_m0.py` (and m1, m2, m5, split_compare).
+
+## M4: monotone gradient boosting
+
+Run 2026-11-30 on the development set without G001 (204 tests, 82 alloys), same 10 × 5 grouped
+splits as the "After excluding G001" section, so M0 and M1 here match those numbers exactly.
+Model: scikit-learn HistGradientBoosting on the plain features, life monotone in 1/T (rising) and
+log₁₀ σ (falling), learning rate 0.05, leaf size 1, no row subsampling (protocol clarification of
+30 Nov: XGBoost replaced because it needs OpenMP); depth × trees from {2, 3} × {200, 500} by inner
+grouped 3-fold CV. Code commit `75c568b`.
+
+**Grouped CV, 10 repeats** (same splits)
+
+| Metric | M0 | M1 | M4 |
+| --- | --- | --- | --- |
+| RMSE (log₁₀ h) | 0.485 ± 0.015 | 0.292 ± 0.022 | 0.308 ± 0.021 |
+| Within ×2 | 55.6% | 80.4% | 76.1% ± 3.1% |
+| MAE (log₁₀ h) | 0.354 | 0.201 | 0.220 ± 0.015 |
+| R² | 0.36 | 0.77 | 0.74 ± 0.03 |
+
+Chosen in the 50 outer folds: depth 2 / 500 trees ×36, depth 3 / 500 ×11, depth 3 / 200 ×2,
+depth 2 / 200 ×1. Full fit: depth 2, 500 trees (inner RMSE 0.342; depth 3 is worse, 0.416–0.421).
+
+**Secondary contrasts:** M4 − M1 = +0.016, 95% CI [−0.063, +0.107]: not significant, point estimate
+slightly worse. M4 − M0 = −0.177 [−0.317, −0.019]: better. Physically constrained ML beats physics
+alone but does not beat composition-aware physics; with M5, this is the second ML model that adds
+nothing beyond M1.
+
+**Grouped-element check** (Al+Ti+Ta, Re+W+Mo, Re, Cr, Co + 1/T, log₁₀ σ): RMSE 0.322 ± 0.021, within ×2
+74.0%, R² 0.72; vs M0 −0.163 [−0.305, +0.007] (not significant, just), vs M1 +0.030 [−0.057, +0.137].
+Same conclusion, slightly weaker.
+
+**Shuffled-target control** (lives permuted across tests): R² −0.254 ± 0.051, RMSE 0.681. Passes
+(threshold R² ≤ 0.05): no sign of leakage.
+
+**Random vs grouped splits** (pre-declared for M4): random 5-fold RMSE 0.188 ± 0.017, within ×2 89.6%,
+R² 0.90, against grouped 0.308 / 76.1% / 0.74. M4 gains the most from random splits of any model
+(RMSE −0.120, R² +0.16) and under random splits would be the best model here, beating M1 (0.215 /
+87.0% / 0.88); grouped by alloy, it is not better than M1. Flexible models learn alloy identity.
+
+**SHAP on the full fit** (TreeExplainer; additivity error 5e−15). Mean |SHAP| in log₁₀ h:
+
+| Rank | Feature | Mean \|SHAP\| |
+| --- | --- | --- |
+| 1 | 1/T | 0.212 |
+| 2 | log₁₀ σ | 0.180 |
+| 3 | Mo | 0.162 |
+| 4 | Ta | 0.133 |
+| 5 | Cr | 0.089 |
+| 6 | W | 0.070 |
+| 7 | C | 0.050 |
+| 8 | Re | 0.049 |
+| 9 | B | 0.044 |
+| 10–15 | Al, Nb, Hf, Co, Ti, Y | ≤ 0.014 |
+
+Mean Re SHAP by Re content: 0 wt% −0.044 (30 tests), 0–2.5 −0.028 (31), ~3 −0.027 (89),
+~4 +0.035 (18), > 4.5 +0.129 (36).
+
+**Agreement check (section 7):** temperature and stress rank first, as expected. Re and W do
+**not** come next: Mo and Ta rank above both, and Re is 8th. This disagrees with M1 (Re and W the
+only major elements with intervals clear of zero) and with metallurgy. Likely reason: Re, W, Mo and
+Ta move together across alloy generations in this dataset, and trees split on whichever correlated
+element separates the training alloys first, so credit is shared arbitrarily among them; SHAP
+describes the model, not the physics. Re's effect does not level off: it rises steeply above
+4 wt% (no sign of the brittle-phase penalty in this data). Both go on the poster as stated.
+
+**Sanity checks** (full fit): 0 of 204 tests with life rising in T or σ (enforced); no implausible
+predictions.
+
+Reproduce: `uv run python scripts/run_m4.py` (seed 20261121, about 70 s; the script pins OpenMP to
+one thread, which is ~17× faster on data this small and does not change results).

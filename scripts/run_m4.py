@@ -10,6 +10,10 @@ Usage: uv run python scripts/run_m4.py
 
 import argparse
 import json
+import os
+
+# One thread: with ~160 rows per fit, OpenMP overhead makes 8 threads ~17x slower. Results unchanged.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 from collections import Counter
 from pathlib import Path
 
