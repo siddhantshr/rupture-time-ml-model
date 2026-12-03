@@ -1,0 +1,15 @@
+# exploratory/
+
+Work done after the locked holdout was scored (2026-11-30). Under protocol §2 it is exploratory: it
+may sit beside the headline result, never replace it, and it may be left off the poster entirely.
+Nothing here changes `src/`, `scripts/`, RESULTS.md or the report.
+
+| File | Contents |
+| --- | --- |
+| `m6_plan.md` | M6 plan, committed before M6 was run |
+| `m6.py` | M6L (locally weighted M1), M6M (M1 as a mixed model), M6 (convex stack with M1 and M4) |
+| `test_m6.py` | Synthetic-data tests: `uv run pytest exploratory/` |
+| `run_m6.py` | Grouped CV, contrasts, breakdowns, sanity checks: `uv run python exploratory/run_m6.py` |
+| `RESULTS_M6.md` | Results, once run |
+
+Outputs go to `exploratory/results/` (git-ignored). The holdout is never loaded.
