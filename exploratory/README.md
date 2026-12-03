@@ -10,6 +10,6 @@ Nothing here changes `src/`, `scripts/`, RESULTS.md or the report.
 | `m6.py` | M6L (locally weighted M1), M6M (M1 as a mixed model), M6 (convex stack with M1 and M4) |
 | `test_m6.py` | Synthetic-data tests: `uv run pytest exploratory/` |
 | `run_m6.py` | Grouped CV, contrasts, breakdowns, sanity checks: `uv run python exploratory/run_m6.py` |
-| `RESULTS_M6.md` | Results, once run |
+| `RESULTS_M6.md` | Results (run 2026-12-03): M6 − M1 = −0.006, not significant |
 
 Outputs go to `exploratory/results/` (git-ignored). The holdout is never loaded.
