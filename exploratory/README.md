@@ -11,5 +11,6 @@ Nothing here changes `src/`, `scripts/`, RESULTS.md or the report.
 | `test_m6.py` | Synthetic-data tests: `uv run pytest exploratory/` |
 | `run_m6.py` | Grouped CV, contrasts, breakdowns, sanity checks: `uv run python exploratory/run_m6.py` |
 | `RESULTS_M6.md` | Results (run 2026-12-03): M6 − M1 = −0.006, not significant |
+| `r2/` | Round 2, "best achievable, from scratch": `PLAN.md` (committed before running), `diagnose.py` and `check_rows.py` (where the error lives), `lib.py` (14-model library, ensemble selection, calibration), `test_r2.py`, `run_r2.py` (`uv run python exploratory/r2/run_r2.py`), `RESULTS.md` once run |
 
-Outputs go to `exploratory/results/` (git-ignored). The holdout is never loaded.
+Outputs go to `exploratory/results/` and `exploratory/r2/results/` (both git-ignored). The holdout is never loaded.
