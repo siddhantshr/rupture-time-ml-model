@@ -79,3 +79,9 @@ same numbers. Scripts take `--data`, `--holdout` and `--out` (defaults: `data/cl
 
 The report compiles with pdfLaTeX: build `report/main.tex`, or upload the whole `report/` folder
 to Overleaf.
+
+## License
+
+Code: MIT, see [LICENSE](LICENSE). The creep data in `data/` comes from a third-party
+published dataset (`creeplife_superalloy.xlsx`, see data/CLEANING.md) and is not covered by this
+license; cite and reuse it under its original terms.
