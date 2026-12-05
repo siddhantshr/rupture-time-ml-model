@@ -5,3 +5,8 @@ __pycache__/
 results/
 data/raw/
 .DS_Store
+
+# untracked for now (kept on disk)
+/exploratory/
+/references/
+/report/
